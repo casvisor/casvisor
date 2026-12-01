@@ -53,8 +53,8 @@ github.com/casdoor/casdoor-go-sdk v0.35.1 h1:vOGBjHQPw7U5BbnkJgX6/ZUf+PEix1wv4gr
 github.com/casdoor/casdoor-go-sdk v0.35.1/go.mod h1:hVSgmSdwTCsBEJNt9r2K5aLVsoeMc37/N4Zzescy5SA=
 github.com/casdoor/xorm-adapter/v3 v3.1.0 h1:NodWayRtSLVSeCvL9H3Hc61k0G17KhV9IymTCNfh3kk=
 github.com/casdoor/xorm-adapter/v3 v3.1.0/go.mod h1:4WTcUw+bTgBylGHeGHzTtBvuTXRS23dtwzFLl9tsgFM=
-github.com/casvisor/gordp v1.7.0 h1:nD/JKnThtk3BCIfarJSdS4H68moSeUwG7uXtdJmxloI=
-github.com/casvisor/gordp v1.7.0/go.mod h1:T76q8DjbJgnNiW1ssn/+cw7L3F1lyW+8rTQtbJ0aiPw=
+github.com/casvisor/gordp v1.7.1 h1:ifLC5TKVkVnPY94EploPpxEl8K2BVfzIo5O+RhE7vFo=
+github.com/casvisor/gordp v1.7.1/go.mod h1:T76q8DjbJgnNiW1ssn/+cw7L3F1lyW+8rTQtbJ0aiPw=
 github.com/cespare/xxhash/v2 v2.1.1/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
 github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
