@@ -84,6 +84,10 @@ func (c *ApiController) GetAssetRdp() {
 		gordp.WithDesktopSize(uint16(width), uint16(height)),
 		gordp.WithServerCertFingerprint(asset.Fingerprint),
 		gordp.WithScaleFactor(scale),
+		// Hosts whose security layer is set to RDP refuse TLS; the
+		// Standard RDP Security fallback is pinned by the asset's fingerprint
+		// like TLS, so a host that used TLS before cannot be downgraded.
+		gordp.WithStandardRDPSecurity(),
 		gordp.WithDialer(func(network, addr string) (net.Conn, error) {
 			return object.DialAsset(asset)
 		}),
