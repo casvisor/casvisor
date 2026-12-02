@@ -18,7 +18,7 @@ import qs from "qs";
 import * as SessionBackend from "@/backend/SessionBackend";
 import {ClipboardDialog, ConnectionToolbar, FailureDialog, useConnectionToast} from "@/components/access/ConnectionChrome";
 import {closeView, holdPageLock, reloadIfUpdated, toggleFullscreen, type ConnectionProps} from "@/components/access/util";
-import {codeToScancode, keysymToScancode} from "@/components/access/rdpKeymap";
+import {codeToScancode, keyEventCode, keysymToScancode} from "@/components/access/rdpKeymap";
 import {
   DesktopMessage,
   type DesktopDisplay,
@@ -240,12 +240,13 @@ export default function DesktopView(props: ConnectionProps) {
   };
 
   const onKey = (e: React.KeyboardEvent, down: boolean) => {
-    const mapped = codeToScancode(e.code);
+    const keyCode = keyEventCode(e.nativeEvent);
+    const mapped = codeToScancode(keyCode);
     if (!mapped) {
       return;
     }
     e.preventDefault();
-    if (down && e.code === "KeyV" && e.ctrlKey && hasOperation("paste") && navigator.clipboard) {
+    if (down && keyCode === "KeyV" && e.ctrlKey && hasOperation("paste") && navigator.clipboard) {
       navigator.clipboard.readText().then(sendClipboard).catch(() => undefined).finally(() => {
         sendRaw(encodeKey(scancodeOf(mapped), true));
       });

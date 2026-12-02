@@ -21,7 +21,7 @@ import {ClipboardDialog, ConnectionToolbar, FailureDialog, useConnectionToast} f
 import {FilePanel} from "@/components/access/FilePanel";
 import {closeView, holdPageLock, reloadIfUpdated, toggleFullscreen, type ConnectionProps} from "@/components/access/util";
 import * as Setting from "@/lib/setting";
-import {keysymToScancode, codeToScancode} from "@/components/access/rdpKeymap";
+import {keysymToScancode, codeToScancode, keyEventCode} from "@/components/access/rdpKeymap";
 import {RdpScreen, setCanvasCursor} from "@/components/access/rdpScreen";
 import {
   ClipboardDownload,
@@ -512,7 +512,8 @@ export default function RdpView(props: ConnectionProps) {
   };
 
   const onKey = (e: React.KeyboardEvent, down: boolean) => {
-    const mapped = codeToScancode(e.code);
+    const keyCode = keyEventCode(e.nativeEvent);
+    const mapped = codeToScancode(keyCode);
     if (!mapped) {
       return;
     }
@@ -520,14 +521,14 @@ export default function RdpView(props: ConnectionProps) {
     // lost its release, so it is released before the key goes
     for (const [code, key] of pressedRef.current) {
       const held = modifierHeld[code];
-      if (held && code !== e.code && !held(e)) {
+      if (held && code !== keyCode && !held(e)) {
         sendKey(code, key, false);
       }
     }
     // Ctrl+V lets the browser paste first, so what was copied on this machine
     // (an image or files too) is on the remote clipboard before the remote
     // desktop pastes. The V is sent once it is there.
-    if (e.code === "KeyV" && e.ctrlKey && !e.altKey && !e.metaKey && hasOperation("paste")) {
+    if (keyCode === "KeyV" && e.ctrlKey && !e.altKey && !e.metaKey && hasOperation("paste")) {
       if (down && !e.repeat) {
         if (pasteTimerRef.current) {
           clearTimeout(pasteTimerRef.current);
@@ -543,7 +544,7 @@ export default function RdpView(props: ConnectionProps) {
       return;
     }
     e.preventDefault();
-    sendKey(e.code, mapped, down);
+    sendKey(keyCode, mapped, down);
   };
 
   const onPaste = (e: React.ClipboardEvent) => {

@@ -56,6 +56,48 @@ export function codeToScancode(code: string): Key | null {
   return null;
 }
 
+const vkCodes: Record<number, string> = {
+  8: "Backspace", 9: "Tab", 13: "Enter", 20: "CapsLock", 27: "Escape", 32: "Space",
+  33: "PageUp", 34: "PageDown", 35: "End", 36: "Home",
+  37: "ArrowLeft", 38: "ArrowUp", 39: "ArrowRight", 40: "ArrowDown", 45: "Insert", 46: "Delete",
+  91: "MetaLeft", 92: "MetaRight", 93: "ContextMenu",
+  106: "NumpadMultiply", 107: "NumpadAdd", 109: "NumpadSubtract", 110: "NumpadDecimal", 111: "NumpadDivide",
+  144: "NumLock", 145: "ScrollLock",
+  186: "Semicolon", 187: "Equal", 188: "Comma", 189: "Minus", 190: "Period", 191: "Slash", 192: "Backquote",
+  219: "BracketLeft", 220: "Backslash", 221: "BracketRight", 222: "Quote",
+};
+
+const sidedVkCodes: Record<number, string> = {16: "Shift", 17: "Control", 18: "Alt"};
+
+/** The KeyboardEvent.code of a key event. Keys sent by programs such as
+ *  StrokeIt or AutoHotkey often carry no scancode, so the browser leaves code
+ *  empty, and the key is then worked out from its Windows virtual-key code. */
+export function keyEventCode(e: {code: string; keyCode: number; location: number}): string {
+  if (e.code) {
+    return e.code;
+  }
+  const vk = e.keyCode;
+  if (vk in sidedVkCodes) {
+    return sidedVkCodes[vk] + (e.location === 2 ? "Right" : "Left");
+  }
+  if (vk === 13 && e.location === 3) {
+    return "NumpadEnter";
+  }
+  if (vk >= 48 && vk <= 57) {
+    return `Digit${vk - 48}`;
+  }
+  if (vk >= 65 && vk <= 90) {
+    return `Key${String.fromCharCode(vk)}`;
+  }
+  if (vk >= 96 && vk <= 105) {
+    return `Numpad${vk - 96}`;
+  }
+  if (vk >= 112 && vk <= 123) {
+    return `F${vk - 111}`;
+  }
+  return vkCodes[vk] ?? "";
+}
+
 // The X11 keysyms the hot-key menu uses, mapped to scancodes.
 const keysyms: Record<number, Key> = {
   0xffe3: {code: 0x1d, extended: false}, // Left Ctrl
