@@ -500,6 +500,9 @@ func (u *clipboardUpload) close(remove bool) {
 func (r *rdpClipboard) offer(offer *gordp.Clipboard, files []*os.File, dir string) {
 	ok := r.run(func() {
 		_ = r.client.SetClipboardData(offer)
+		if !r.client.ClipboardReady() {
+			_ = r.stream.WriteJSONUnrecorded(rdpMessage{Type: "clipboard-unavailable"})
+		}
 		r.dropOffered()
 		r.offered, r.offeredDir = files, dir
 	})

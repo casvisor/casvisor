@@ -106,7 +106,7 @@ export default function RdpView(props: ConnectionProps) {
       return;
     }
     lastClipboardRef.current = text;
-    lastOfferRef.current = "";
+    lastOfferRef.current = clipboardKey({text, files: []});
     send({t: "clipboard", text});
   };
 
@@ -159,16 +159,16 @@ export default function RdpView(props: ConnectionProps) {
         return false;
       }
     }
-    const timer = setTimeout(() => offerReadyRef.current?.(false), 10000);
+    // the remote host answers at once; when its clipboard does not, it gets
+    // the offer once it comes back, and the same is not offered again
+    const timer = setTimeout(() => offerReadyRef.current?.(false), 2000);
     const ok = await ready;
     clearTimeout(timer);
     if (total > 0) {
       toast.dismiss(clipboardToast);
     }
-    if (ok) {
-      lastOfferRef.current = key;
-      lastClipboardRef.current = data.text;
-    }
+    lastOfferRef.current = key;
+    lastClipboardRef.current = data.text;
     return ok;
   };
 
@@ -316,9 +316,12 @@ export default function RdpView(props: ConnectionProps) {
           } else if (msg.t === "size") {
             screen.setSize(msg.width, msg.height);
           } else if (msg.t === "clipboard") {
+            // what this machine's clipboard had stays the last offer until
+            // what the remote host copied is written over it, so pasting
+            // before that, or when it cannot be written, leaves the remote
+            // clipboard alone
             const text = msg.text ?? "";
             lastClipboardRef.current = text;
-            lastOfferRef.current = "";
             setClipboardText(text);
             setClipboardImage((old) => {
               if (old) {
@@ -337,6 +340,9 @@ export default function RdpView(props: ConnectionProps) {
             }
           } else if (msg.t === "clipboard-ready") {
             offerReadyRef.current?.(true);
+            offerReadyRef.current = null;
+          } else if (msg.t === "clipboard-unavailable") {
+            offerReadyRef.current?.(false);
             offerReadyRef.current = null;
           } else if (msg.t === "clipboard-error") {
             offerReadyRef.current?.(false);
