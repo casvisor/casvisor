@@ -28,11 +28,30 @@ export function debounce<T extends (...args: any[]) => void>(fn: T, delay = 500)
   };
 }
 
+type KeyboardLock = {lock: (codes?: string[]) => Promise<void>; unlock: () => void};
+
+function keyboardLock(): KeyboardLock | undefined {
+  return (navigator as Navigator & {keyboard?: KeyboardLock}).keyboard;
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) {
+      keyboardLock()?.unlock();
+    }
+  });
+}
+
+/** In fullscreen, Chrome and Edge also hand the page the keys the system
+ *  would take, such as Alt+Tab, the Windows key and Esc, so they reach the
+ *  remote host. Holding Esc leaves fullscreen. */
 export function toggleFullscreen() {
   if (document.fullscreenElement) {
     document.exitFullscreen?.();
   } else {
-    document.documentElement.requestFullscreen?.();
+    document.documentElement.requestFullscreen?.()
+      .then(() => keyboardLock()?.lock())
+      .catch(() => undefined);
   }
 }
 
