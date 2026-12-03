@@ -495,10 +495,26 @@ export default function RdpView(props: ConnectionProps) {
     const {x, y} = toRemote(e);
     send({t: "mb", button: e.button, down, x, y});
   };
-  const onWheel = (e: React.WheelEvent) => {
+  const onWheel = (e: WheelEvent) => {
     const {x, y} = toRemote(e);
     send({t: "mw", x, y, delta: e.deltaY < 0 ? 120 : -120});
   };
+  const wheelRef = React.useRef(onWheel);
+  wheelRef.current = onWheel;
+  React.useEffect(() => {
+    // a wheel listener of React is passive: without preventDefault the browser
+    // also zooms the page on Ctrl+wheel and scrolls it on a plain wheel
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      wheelRef.current(e);
+    };
+    canvas.addEventListener("wheel", handleWheel, {passive: false});
+    return () => canvas.removeEventListener("wheel", handleWheel);
+  }, []);
   const sendKey = (code: string, key: {code: number; extended: boolean}, down: boolean) => {
     if (down) {
       pressedRef.current.set(code, key);
@@ -607,7 +623,6 @@ export default function RdpView(props: ConnectionProps) {
           onMouseDown={(e) => onMouseButton(e, true)}
           onMouseUp={(e) => onMouseButton(e, false)}
           onContextMenu={(e) => e.preventDefault()}
-          onWheel={onWheel}
           onKeyDown={(e) => onKey(e, true)}
           onKeyUp={(e) => onKey(e, false)}
           onBlur={releaseKeys}

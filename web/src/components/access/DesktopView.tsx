@@ -209,7 +209,7 @@ export default function DesktopView(props: ConnectionProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toRemote = (e: React.MouseEvent | React.WheelEvent) => {
+  const toRemote = (e: React.MouseEvent | WheelEvent) => {
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
     return {
@@ -232,12 +232,28 @@ export default function DesktopView(props: ConnectionProps) {
     sendRaw(encodeMouse(down ? MouseAction.Down : MouseAction.Up, e.button, x, y));
   };
 
-  const onWheel = (e: React.WheelEvent) => {
+  const onWheel = (e: WheelEvent) => {
     const {x, y} = toRemote(e);
     const dy = e.deltaY === 0 ? 0 : e.deltaY < 0 ? 120 : -120;
     const dx = e.deltaX === 0 ? 0 : e.deltaX > 0 ? 120 : -120;
     sendRaw(encodeMouse(MouseAction.Wheel, 0, x, y, dx, dy));
   };
+  const wheelRef = React.useRef(onWheel);
+  wheelRef.current = onWheel;
+  React.useEffect(() => {
+    // a wheel listener of React is passive: without preventDefault the browser
+    // also zooms the page on Ctrl+wheel and scrolls it on a plain wheel
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      wheelRef.current(e);
+    };
+    canvas.addEventListener("wheel", handleWheel, {passive: false});
+    return () => canvas.removeEventListener("wheel", handleWheel);
+  }, []);
 
   const onKey = (e: React.KeyboardEvent, down: boolean) => {
     const keyCode = keyEventCode(e.nativeEvent);
@@ -299,7 +315,6 @@ export default function DesktopView(props: ConnectionProps) {
           onMouseDown={(e) => onMouseButton(e, true)}
           onMouseUp={(e) => onMouseButton(e, false)}
           onContextMenu={(e) => e.preventDefault()}
-          onWheel={onWheel}
           onKeyDown={(e) => onKey(e, true)}
           onKeyUp={(e) => onKey(e, false)}
           onBlur={releaseKeys}
