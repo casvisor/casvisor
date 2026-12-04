@@ -44,7 +44,7 @@ if (typeof document !== "undefined") {
 
 /** In fullscreen, Chrome and Edge also hand the page the keys the system
  *  would take, such as Alt+Tab, the Windows key and Esc, so they reach the
- *  remote host. Holding Esc leaves fullscreen. */
+ *  remote host. Holding Esc, or Ctrl+Alt+Shift+F, leaves fullscreen. */
 export function toggleFullscreen() {
   if (document.fullscreenElement) {
     document.exitFullscreen?.();

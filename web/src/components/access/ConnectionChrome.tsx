@@ -68,6 +68,50 @@ function ToolbarButton({label, onClick, children}: {label: string; onClick?: () 
   );
 }
 
+/** Toggles fullscreen in every connection view. The page takes it before the
+ *  remote host, the terminal or the browser does, and none of its keys are
+ *  sent on. */
+export const FullscreenShortcut = "Ctrl+Alt+Shift+F";
+
+function isFullscreenShortcut(e: KeyboardEvent) {
+  return e.code === "KeyF" && e.ctrlKey && e.altKey && e.shiftKey && !e.metaKey;
+}
+
+/** Calls onToggle on the fullscreen shortcut while the element is shown. In
+ *  the workbench the views of the hidden tabs stay mounted, so only the one
+ *  on screen answers. */
+function useFullscreenShortcut(ref: React.RefObject<HTMLElement | null>, onToggle: () => void) {
+  const onToggleRef = React.useRef(onToggle);
+  onToggleRef.current = onToggle;
+  React.useEffect(() => {
+    let taken = false;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isFullscreenShortcut(e) || !ref.current?.getClientRects().length) {
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      taken = true;
+      if (!e.repeat) {
+        onToggleRef.current();
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (taken && e.code === "KeyF") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        taken = false;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+    };
+  }, [ref]);
+}
+
 /** The buttons floating over a remote screen: fullscreen, clipboard, files and key combinations. */
 export function ConnectionToolbar({
   onFullscreen,
@@ -85,8 +129,10 @@ export function ConnectionToolbar({
 }) {
   const shareTarget = React.useContext(SessionShareContext);
   const [sharing, setSharing] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+  useFullscreenShortcut(ref, onFullscreen);
   return (
-    <div className={inline ? "flex gap-1.5" : "absolute right-4 top-4 z-10 flex gap-1.5 opacity-60 transition-opacity hover:opacity-100"}>
+    <div ref={ref} className={inline ? "flex gap-1.5" : "absolute right-4 top-4 z-10 flex gap-1.5 opacity-60 transition-opacity hover:opacity-100"}>
       {shareTarget ? (
         <ToolbarButton label={i18next.t("session:Share this session")} onClick={() => setSharing(true)}>
           <Share2 />
@@ -124,7 +170,7 @@ export function ConnectionToolbar({
           <ClipboardPaste />
         </ToolbarButton>
       ) : null}
-      <ToolbarButton label={i18next.t("asset:Fullscreen")} onClick={onFullscreen}>
+      <ToolbarButton label={`${i18next.t("asset:Fullscreen")} (${FullscreenShortcut})`} onClick={onFullscreen}>
         <Expand />
       </ToolbarButton>
     </div>
