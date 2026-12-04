@@ -71,10 +71,10 @@ function ToolbarButton({label, onClick, children}: {label: string; onClick?: () 
 /** Toggles fullscreen in every connection view. The page takes it before the
  *  remote host, the terminal or the browser does, and none of its keys are
  *  sent on. */
-export const FullscreenShortcut = "Ctrl+Alt+Shift+F";
+export const FullscreenShortcut = "Ctrl+Alt+Enter";
 
 function isFullscreenShortcut(e: KeyboardEvent) {
-  return e.code === "KeyF" && e.ctrlKey && e.altKey && e.shiftKey && !e.metaKey;
+  return (e.code === "Enter" || e.code === "NumpadEnter") && e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey;
 }
 
 /** Calls onToggle on the fullscreen shortcut while the element is shown. In
@@ -97,7 +97,7 @@ function useFullscreenShortcut(ref: React.RefObject<HTMLElement | null>, onToggl
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (taken && e.code === "KeyF") {
+      if (taken && (e.code === "Enter" || e.code === "NumpadEnter")) {
         e.preventDefault();
         e.stopImmediatePropagation();
         taken = false;
