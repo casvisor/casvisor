@@ -16,9 +16,11 @@ package object
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/casvisor/casvisor/util"
 	"xorm.io/core"
+	"xorm.io/xorm"
 )
 
 // ProtocolDesktop is a computer running Casvisor Desktop, reached through its device.
@@ -50,6 +52,8 @@ type Asset struct {
 	NetworkGateway    string `xorm:"varchar(100)" json:"networkGateway"`
 
 	Nodes []string `xorm:"mediumtext" json:"nodes"`
+	// SortIndex puts the asset before the others in the asset list, smaller first, 0 for no place
+	SortIndex int `xorm:"sort_index" json:"sortIndex"`
 
 	// WebMode and WebLogin are how a Web asset is opened, and how Casvisor signs in to it for the user
 	WebMode  string    `xorm:"varchar(20)" json:"webMode"`
@@ -63,13 +67,23 @@ type Asset struct {
 }
 
 func GetAssetCount(owner, field, value string) (int64, error) {
-	session := GetSession(owner, -1, -1, field, value, "", "")
+	session := getFilterSession(owner, -1, -1, field, value)
 	return session.Count(&Asset{})
+}
+
+// getAssetSession sorts on the column when one is given, otherwise the assets with a sort index come
+// first, smaller first, and then the newest.
+func getAssetSession(owner string, offset, limit int, field, value, sortField, sortOrder string) *xorm.Session {
+	if sortField != "" && sortOrder != "" {
+		return GetSession(owner, offset, limit, field, value, sortField, sortOrder)
+	}
+	session := getFilterSession(owner, offset, limit, field, value)
+	return session.OrderBy("CASE WHEN sort_index = 0 THEN 1 ELSE 0 END").Asc("sort_index").Desc("created_time")
 }
 
 func GetAssets(owner string) ([]*Asset, error) {
 	assets := []*Asset{}
-	err := adapter.engine.Desc("created_time").Find(&assets, &Asset{Owner: owner})
+	err := getAssetSession(owner, -1, -1, "", "", "", "").Find(&assets)
 	if err != nil {
 		return assets, err
 	}
@@ -79,7 +93,7 @@ func GetAssets(owner string) ([]*Asset, error) {
 
 func GetPaginationAssets(owner string, offset, limit int, field, value, sortField, sortOrder string) ([]*Asset, error) {
 	assets := []*Asset{}
-	session := GetSession(owner, offset, limit, field, value, sortField, sortOrder)
+	session := getAssetSession(owner, offset, limit, field, value, sortField, sortOrder)
 	err := session.Find(&assets)
 	if err != nil {
 		return assets, err
@@ -88,16 +102,46 @@ func GetPaginationAssets(owner string, offset, limit int, field, value, sortFiel
 	return assets, nil
 }
 
-// GetFilteredAssets returns the assets that match the search of the asset list and are in the node or below it.
-func GetFilteredAssets(owner, node, field, value, sortField, sortOrder string) ([]*Asset, error) {
+// GetFilteredAssets returns the assets that match the search of the asset list and the keyword, and are
+// in the node or below it.
+func GetFilteredAssets(owner, node, field, value, keyword, sortField, sortOrder string) ([]*Asset, error) {
 	assets := []*Asset{}
-	session := GetSession(owner, -1, -1, field, value, sortField, sortOrder)
+	session := getAssetSession(owner, -1, -1, field, value, sortField, sortOrder)
 	err := session.Find(&assets)
 	if err != nil {
 		return assets, err
 	}
 
-	return FilterAssetsByNode(owner, assets, node)
+	assets, err = FilterAssetsByNode(owner, assets, node)
+	if err != nil {
+		return nil, err
+	}
+	return FilterAssetsByKeyword(assets, keyword), nil
+}
+
+// FilterAssetsByKeyword keeps the assets that have every word of the keyword, ignoring case, in their
+// name, display name, host, description, tag, platform, protocol or username.
+func FilterAssetsByKeyword(assets []*Asset, keyword string) []*Asset {
+	words := strings.Fields(strings.ToLower(keyword))
+	if len(words) == 0 {
+		return assets
+	}
+
+	res := []*Asset{}
+	for _, asset := range assets {
+		text := strings.ToLower(strings.Join([]string{asset.Name, asset.DisplayName, asset.Host, asset.Description, asset.Tag, asset.Platform, asset.Protocol, asset.Username}, " "))
+		matched := true
+		for _, word := range words {
+			if !strings.Contains(text, word) {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			res = append(res, asset)
+		}
+	}
+	return res
 }
 
 func getAsset(owner string, name string) (*Asset, error) {

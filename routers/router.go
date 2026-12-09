@@ -120,6 +120,7 @@ func initAPI() {
 	beego.Router("/api/add-asset-node", &controllers.ApiController{}, "POST:AddAssetNode")
 	beego.Router("/api/update-asset-node", &controllers.ApiController{}, "POST:UpdateAssetNode")
 	beego.Router("/api/delete-asset-node", &controllers.ApiController{}, "POST:DeleteAssetNode")
+	beego.Router("/api/sort-asset-nodes", &controllers.ApiController{}, "POST:SortAssetNodes")
 
 	beego.Router("/api/get-asset-accounts", &controllers.ApiController{}, "GET:GetAssetAccounts")
 	beego.Router("/api/get-asset-account", &controllers.ApiController{}, "GET:GetAssetAccount")

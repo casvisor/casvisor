@@ -15,7 +15,7 @@
 import * as React from "react";
 import i18next from "i18next";
 import dayjs from "dayjs";
-import {FileUp, FolderInput} from "lucide-react";
+import {FileUp, FolderInput, Search} from "lucide-react";
 import {Link, useSearchParams} from "react-router-dom";
 import * as AssetBackend from "@/backend/AssetBackend";
 import * as AssetNodeBackend from "@/backend/AssetNodeBackend";
@@ -25,6 +25,7 @@ import {AssetImportDialog} from "@/components/asset/AssetImportDialog";
 import {AssetTree} from "@/components/asset/AssetTree";
 import {MoveAssetsDialog} from "@/components/asset/MoveAssetsDialog";
 import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
 import {LocalClientButton} from "@/components/access/LocalClientButton";
 import {CrudListPage} from "@/components/crud/CrudListPage";
 import {ExportButton} from "@/components/crud/ExportButton";
@@ -46,6 +47,8 @@ export default function AssetListPage() {
   const node = searchParams.get("node") ?? "";
   const [nodes, setNodes] = React.useState<AssetNode[]>([]);
   const [counts, setCounts] = React.useState({total: 0, unassigned: 0});
+  const [search, setSearch] = React.useState("");
+  const [keyword, setKeyword] = React.useState("");
   const [importing, setImporting] = React.useState(false);
   const [moving, setMoving] = React.useState<{assets: Asset[]; done: () => void} | null>(null);
 
@@ -62,6 +65,11 @@ export default function AssetListPage() {
   }, [owner]);
 
   React.useEffect(loadNodes, [loadNodes]);
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setKeyword(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const selectNode = (name: string) => {
     const next = new URLSearchParams(searchParams);
@@ -82,8 +90,8 @@ export default function AssetListPage() {
         value: query.searchText,
         sortField: query.sortField,
         sortOrder: query.sortOrder,
-      }, node),
-    [owner, node],
+      }, node, keyword),
+    [owner, node, keyword],
   );
 
   const deleteAsset = React.useCallback(
@@ -116,6 +124,7 @@ export default function AssetListPage() {
     fingerprint: "",
     networkGateway: "",
     nodes: node && node !== NoNode ? [node] : [],
+    sortIndex: 0,
   });
 
   const columns: ColumnDef<Asset>[] = [
@@ -136,6 +145,7 @@ export default function AssetListPage() {
     textColumn<Asset>({dataIndex: "platform", title: i18next.t("platform:Platform"), width: 120, searchable: true}),
     textColumn<Asset>({dataIndex: "host", title: i18next.t("asset:Host"), width: 140, searchable: true}),
     textColumn<Asset>({dataIndex: "port", title: i18next.t("general:Port"), width: 90}),
+    {...textColumn<Asset>({dataIndex: "sortIndex", title: i18next.t("asset:Sort index"), width: 90}), defaultHidden: true},
     {
       dataIndex: "username",
       title: i18next.t("general:Username"),
@@ -161,6 +171,19 @@ export default function AssetListPage() {
     },
   ];
 
+  const searchBox = (
+    <div className="relative w-full sm:w-56">
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        className="h-9 pl-8"
+        value={search}
+        placeholder={i18next.t("asset:Search name, host, tag...")}
+        title={i18next.t("asset:Search assets - Tooltip")}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+    </div>
+  );
+
   return (
     <>
       <CrudListPage<Asset>
@@ -168,7 +191,7 @@ export default function AssetListPage() {
         description={i18next.t("general:Machines can be connected via RDP, VNC or SSH")}
         columns={columns}
         fetch={fetchAssets}
-        deps={[owner, node]}
+        deps={[owner, node, keyword]}
         newRecord={isAdmin ? newAsset : undefined}
         add={AssetBackend.addAsset}
         remove={isAdmin ? deleteAsset : undefined}
@@ -176,11 +199,12 @@ export default function AssetListPage() {
         deleteDisabled={(asset) => asset.owner !== account?.owner}
         toolbar={isAdmin ? ({refresh, query}) => (
           <>
+            {searchBox}
             <Button variant="outline" onClick={() => setImporting(true)}>
               <FileUp />
               {i18next.t("assetImport:Import")}
             </Button>
-            <ExportButton path="/api/export-assets" owner={owner} query={query} params={{node}} />
+            <ExportButton path="/api/export-assets" owner={owner} query={query} params={{node, keyword}} />
             <AssetImportDialog
               owner={owner}
               open={importing}
@@ -192,9 +216,12 @@ export default function AssetListPage() {
             />
           </>
         ) : (
-          <Button size="sm" variant="outline" asChild>
-            <Link to="/access-requests?new=1">{i18next.t("accessRequest:Request access")}</Link>
-          </Button>
+          <>
+            {searchBox}
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/access-requests?new=1">{i18next.t("accessRequest:Request access")}</Link>
+            </Button>
+          </>
         )}
         aside={showTree ? (
           <AssetTree

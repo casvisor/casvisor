@@ -27,6 +27,11 @@ export function updateAssetNode(owner: string, name: string, node: any) {
   return post("/api/update-asset-node", {id: `${owner}/${name}`}, node);
 }
 
+/** Puts the child nodes of the parent, or the top-level nodes when it is "", in this order. */
+export function sortAssetNodes(owner: string, parent: string, nodes: string[]) {
+  return post("/api/sort-asset-nodes", {}, {owner, parent, nodes});
+}
+
 export function deleteAssetNode(node: any) {
   return post("/api/delete-asset-node", {}, node);
 }

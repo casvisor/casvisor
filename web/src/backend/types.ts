@@ -36,6 +36,8 @@ export interface Asset {
   elevationPassword?: string;
   /** the names of the nodes of the asset tree the asset is in */
   nodes?: string[] | null;
+  /** puts the asset before the others in the asset list, smaller first, 0 for no place */
+  sortIndex?: number;
   /** the cloud account the asset is synced from, and its server there */
   cloudAccount?: string;
   cloudInstance?: string;
@@ -156,6 +158,8 @@ export interface AssetNode {
   displayName: string;
   description: string;
   parent: string;
+  /** the place among the nodes with the same parent, smaller first; 0 goes after them in name order */
+  sortIndex?: number;
   /** the assets in the node or below it */
   assetCount: number;
 }

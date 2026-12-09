@@ -36,8 +36,50 @@ export function getNodePath(nodes: AssetNode[], name: string, separator = " / ")
   return titles.length > 0 ? titles.join(separator) : name;
 }
 
+const collator = new Intl.Collator(["zh-CN", "en"], {numeric: true, sensitivity: "base"});
+
+/** The nodes with a sort index first, smaller first, then the others by name, Chinese ones by pinyin. */
+export function compareNodes(a: AssetNode, b: AssetNode) {
+  const ai = a.sortIndex ?? 0;
+  const bi = b.sortIndex ?? 0;
+  if ((ai === 0) !== (bi === 0)) {
+    return ai === 0 ? 1 : -1;
+  }
+  if (ai !== bi) {
+    return ai - bi;
+  }
+  return collator.compare(getNodeTitle(a), getNodeTitle(b));
+}
+
 export function getChildNodes(nodes: AssetNode[], parent: string) {
-  return nodes.filter((node) => (node.parent ?? "") === parent && node.name !== parent);
+  return nodes.filter((node) => (node.parent ?? "") === parent && node.name !== parent).sort(compareNodes);
+}
+
+/**
+ * The nodes whose title or path has every word of the query, ignoring case, with their ancestors so
+ * that the tree can still show where they are; null when the query is empty.
+ */
+export function getMatchedNodes(nodes: AssetNode[], query: string) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    return null;
+  }
+  const byName = new Map(nodes.map((node) => [node.name, node]));
+  const matched = new Set<string>();
+  const shown = new Set<string>();
+  for (const node of nodes) {
+    const text = `${getNodePath(nodes, node.name, "/")} ${node.name} ${node.description ?? ""}`.toLowerCase();
+    if (!words.every((word) => text.includes(word))) {
+      continue;
+    }
+    matched.add(node.name);
+    let current: AssetNode | undefined = node;
+    while (current && !shown.has(current.name)) {
+      shown.add(current.name);
+      current = current.parent ? byName.get(current.parent) : undefined;
+    }
+  }
+  return {matched, shown};
 }
 
 /** The node and every node below it. */

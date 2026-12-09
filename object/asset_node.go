@@ -21,6 +21,8 @@ import (
 	"strings"
 
 	"github.com/casvisor/casvisor/util"
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 	"xorm.io/core"
 )
 
@@ -40,6 +42,9 @@ type AssetNode struct {
 	DisplayName string `xorm:"varchar(100)" json:"displayName"`
 	Description string `xorm:"varchar(500)" json:"description"`
 	Parent      string `xorm:"varchar(100) index" json:"parent"`
+	// SortIndex places the node among the nodes with the same parent, smaller first, and the nodes
+	// with 0 come after them in the order of their names
+	SortIndex int `xorm:"sort_index" json:"sortIndex"`
 
 	AssetCount int `xorm:"-" json:"assetCount"`
 }
@@ -247,6 +252,12 @@ func UpdateAssetNode(id string, node *AssetNode) (bool, error) {
 	err = node.check(nodes, name)
 	if err != nil {
 		return false, err
+	}
+
+	if node.Parent != old.Parent {
+		node.SortIndex = 0
+	} else if node.SortIndex == 0 {
+		node.SortIndex = old.SortIndex
 	}
 
 	node.CreatedTime = old.CreatedTime
@@ -477,10 +488,64 @@ func GetAssetNodeTree(owner string, assets []*Asset, onlyUsed bool) ([]*AssetNod
 		res = append(res, node)
 	}
 
-	sort.SliceStable(res, func(i, j int) bool {
-		return strings.ToLower(getAssetNodeTitle(res[i])) < strings.ToLower(getAssetNodeTitle(res[j]))
-	})
+	sortAssetNodes(res)
 	return res, unassigned, nil
+}
+
+// sortAssetNodes puts the nodes with a sort index first, smaller first, and the others in the order
+// of their names, Chinese ones by pinyin and numbers by value.
+func sortAssetNodes(nodes []*AssetNode) {
+	collator := collate.New(language.SimplifiedChinese, collate.IgnoreCase, collate.Numeric)
+	sort.SliceStable(nodes, func(i, j int) bool {
+		a, b := nodes[i], nodes[j]
+		if (a.SortIndex == 0) != (b.SortIndex == 0) {
+			return a.SortIndex != 0
+		}
+		if a.SortIndex != b.SortIndex {
+			return a.SortIndex < b.SortIndex
+		}
+		return collator.CompareString(getAssetNodeTitle(a), getAssetNodeTitle(b)) < 0
+	})
+}
+
+// SortAssetNodes gives the child nodes of the parent, or the top-level nodes when parent is empty, the
+// places of their names in the list; the child nodes not in the list go after them in name order.
+func SortAssetNodes(owner string, parent string, names []string) error {
+	nodes, err := GetAssetNodes(owner)
+	if err != nil {
+		return err
+	}
+
+	nodeMap := getAssetNodeMap(nodes)
+	if parent != "" && nodeMap[parent] == nil {
+		return fmt.Errorf("the parent node: %s does not exist", parent)
+	}
+
+	indexes := map[string]int{}
+	for i, name := range names {
+		node := nodeMap[name]
+		if node == nil {
+			return fmt.Errorf("the node: %s does not exist in the organization: %s", name, owner)
+		}
+		if node.Parent != parent {
+			return fmt.Errorf("the node: %s is not a child of: %s", name, parent)
+		}
+		if _, ok := indexes[name]; ok {
+			return fmt.Errorf("the node: %s is listed more than once", name)
+		}
+		indexes[name] = i + 1
+	}
+
+	for _, node := range nodes {
+		if node.Parent != parent || node.SortIndex == indexes[node.Name] {
+			continue
+		}
+		_, err = adapter.engine.ID(core.PK{owner, node.Name}).Cols("sort_index").Update(&AssetNode{SortIndex: indexes[node.Name]})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // MoveAssetsToNodes adds the assets to the nodes ("add"), takes them out of the nodes ("remove") or

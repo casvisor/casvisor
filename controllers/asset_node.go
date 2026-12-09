@@ -147,6 +147,38 @@ func (c *ApiController) DeleteAssetNode() {
 	c.ServeJSON()
 }
 
+type sortAssetNodesForm struct {
+	Owner  string   `json:"owner"`
+	Parent string   `json:"parent"`
+	Nodes  []string `json:"nodes"`
+}
+
+// SortAssetNodes
+// @Title SortAssetNodes
+// @Tag Asset Node API
+// @Description put the child nodes of a node, or the top-level nodes when parent is empty, in the given order; the nodes left out keep their places after them
+// @Param   body    body   controllers.sortAssetNodesForm  true        "The owner, the parent and the names of its child nodes in order"
+// @Success 200 {object} controllers.Response The Response object
+// @router /sort-asset-nodes [post]
+func (c *ApiController) SortAssetNodes() {
+	var form sortAssetNodesForm
+	err := json.Unmarshal(c.Ctx.Input.RequestBody, &form)
+	if err != nil {
+		c.ResponseError(err.Error())
+		return
+	}
+	if !c.checkOwner(form.Owner) {
+		return
+	}
+
+	err = object.SortAssetNodes(form.Owner, form.Parent, form.Nodes)
+	if err != nil {
+		c.ResponseError(err.Error())
+		return
+	}
+	c.ResponseOk()
+}
+
 type moveAssetsForm struct {
 	Owner  string   `json:"owner"`
 	Assets []string `json:"assets"`
@@ -265,6 +297,7 @@ func (c *ApiController) ImportAssets() {
 // @Param   node      query    string  false       "Only the assets in this node or below it, @none for the assets in no node"
 // @Param   field     query    string  false       "The field to filter on"
 // @Param   value     query    string  false       "The value of the filter"
+// @Param   keyword   query    string  false       "Only the assets with every word of it in their name, display name, host, description, tag, platform, protocol or username"
 // @Param   format    query    string  false       "csv (default) or xlsx"
 // @Success 200 {string} string The CSV or xlsx file
 // @router /export-assets [get]
@@ -274,7 +307,7 @@ func (c *ApiController) ExportAssets() {
 		return
 	}
 
-	assets, err := object.GetFilteredAssets(query.owner, c.Input().Get("node"), query.field, query.value, query.sortField, query.sortOrder)
+	assets, err := object.GetFilteredAssets(query.owner, c.Input().Get("node"), query.field, query.value, c.Input().Get("keyword"), query.sortField, query.sortOrder)
 	if err != nil {
 		c.ResponseError(err.Error())
 		return

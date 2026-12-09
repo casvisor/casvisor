@@ -29,6 +29,8 @@ import (
 // @Description get all assets
 // @Param   pageSize     query    string  true        "The size of each page"
 // @Param   p     query    string  true        "The number of the page"
+// @Param   node     query    string  false        "Only the assets in this node or below it, @none for the assets in no node"
+// @Param   keyword     query    string  false        "Only the assets with every word of it in their name, display name, host, description, tag, platform, protocol or username"
 // @Success 200 {object} object.Asset The Response object
 // @router /get-assets [get]
 func (c *ApiController) GetAssets() {
@@ -40,14 +42,15 @@ func (c *ApiController) GetAssets() {
 	sortField := c.Input().Get("sortField")
 	sortOrder := c.Input().Get("sortOrder")
 	node := c.Input().Get("node")
+	keyword := c.Input().Get("keyword")
 
 	if !c.isAdmin() {
-		c.getAllowedAssets(limit, page, node)
+		c.getAllowedAssets(limit, page, node, field, value, keyword, sortField, sortOrder)
 		return
 	}
 
-	if node != "" {
-		assets, err := object.GetMaskedAssets(object.GetFilteredAssets(owner, node, field, value, sortField, sortOrder))
+	if node != "" || keyword != "" {
+		assets, err := object.GetMaskedAssets(object.GetFilteredAssets(owner, node, field, value, keyword, sortField, sortOrder))
 		if err != nil {
 			c.ResponseError(err.Error())
 			return
@@ -90,21 +93,15 @@ func (c *ApiController) GetAssets() {
 	}
 }
 
-func (c *ApiController) getAllowedAssets(limit string, page string, node string) {
+func (c *ApiController) getAllowedAssets(limit, page, node, field, value, keyword, sortField, sortOrder string) {
 	user := c.GetSessionUser()
-	assets, err := object.GetAssets(user.Owner)
+	assets, err := object.GetFilteredAssets(user.Owner, node, field, value, keyword, sortField, sortOrder)
 	if err != nil {
 		c.ResponseError(err.Error())
 		return
 	}
 
 	assets, err = object.GetMaskedAssets(object.FilterAllowedAssets(user, assets, c.getAuthzClientIp()))
-	if err != nil {
-		c.ResponseError(err.Error())
-		return
-	}
-
-	assets, err = object.FilterAssetsByNode(user.Owner, assets, node)
 	if err != nil {
 		c.ResponseError(err.Error())
 		return

@@ -319,6 +319,19 @@ func isSecretField(field string) bool {
 }
 
 func GetSession(owner string, offset, limit int, field, value, sortField, sortOrder string) *xorm.Session {
+	session := getFilterSession(owner, offset, limit, field, value)
+	if sortField == "" || sortOrder == "" || !util.FilterField(sortField) {
+		sortField = "created_time"
+	}
+	if sortOrder == "ascend" {
+		session = session.Asc(util.SnakeString(sortField))
+	} else {
+		session = session.Desc(util.SnakeString(sortField))
+	}
+	return session
+}
+
+func getFilterSession(owner string, offset, limit int, field, value string) *xorm.Session {
 	session := adapter.engine.Prepare()
 	if offset != -1 && limit != -1 {
 		session.Limit(limit, offset)
@@ -330,14 +343,6 @@ func GetSession(owner string, offset, limit int, field, value, sortField, sortOr
 		if util.FilterField(field) && !isSecretField(util.SnakeString(field)) {
 			session = session.And(fmt.Sprintf("%s like ?", util.SnakeString(field)), fmt.Sprintf("%%%s%%", value))
 		}
-	}
-	if sortField == "" || sortOrder == "" || !util.FilterField(sortField) {
-		sortField = "created_time"
-	}
-	if sortOrder == "ascend" {
-		session = session.Asc(util.SnakeString(sortField))
-	} else {
-		session = session.Desc(util.SnakeString(sortField))
 	}
 	return session
 }

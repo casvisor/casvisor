@@ -376,6 +376,14 @@ export default function AssetEditPage() {
       <FormRow labelKey="general:Tag">
         <Input value={asset.tag} onChange={(e) => updateField("tag", e.target.value)} />
       </FormRow>
+      <FormRow label={i18next.t("asset:Sort index")} tooltip={i18next.t("asset:Sort index - Tooltip")}>
+        <Input
+          type="number"
+          min={0}
+          value={asset.sortIndex ?? 0}
+          onChange={(e) => updateField("sortIndex", Math.max(0, Setting.myParseInt(e.target.value) || 0))}
+        />
+      </FormRow>
       {mode !== "add" ? (
         <FormRow labelKey="account:System accounts" block>
           <AssetAccountsPanel owner={owner} asset={name} protocol={asset.protocol} ownUsername={asset.username} canRotate={canRotate} canPush={canPush} />

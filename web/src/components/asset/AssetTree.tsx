@@ -15,7 +15,7 @@
 import * as React from "react";
 import i18next from "i18next";
 import dayjs from "dayjs";
-import {ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Inbox, Layers, MoreHorizontal} from "lucide-react";
+import {ArrowDownAZ, ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Inbox, Layers, MoreHorizontal, Search, X} from "lucide-react";
 import * as AssetNodeBackend from "@/backend/AssetNodeBackend";
 import type {AssetNode} from "@/backend/types";
 import {SelectField} from "@/components/common/SelectField";
@@ -23,7 +23,7 @@ import {Button} from "@/components/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger} from "@/components/ui/dropdown-menu";
 import {Input} from "@/components/ui/input";
-import {NoNode, getChildNodes, getDescendantNames, getNodePath, getNodeTitle} from "@/lib/assetNode";
+import {NoNode, getChildNodes, getDescendantNames, getMatchedNodes, getNodePath, getNodeTitle} from "@/lib/assetNode";
 import * as Setting from "@/lib/setting";
 import {cn} from "@/lib/utils";
 
@@ -40,6 +40,8 @@ interface AssetTreeProps {
 }
 
 type NodeAction = {kind: "add"; parent: string} | {kind: "rename" | "move" | "delete"; node: AssetNode};
+
+type DropPosition = "before" | "after";
 
 const expandedKey = "casvisor-asset-tree-collapsed";
 
@@ -63,6 +65,9 @@ function TreeRow({
   onClick,
   toggle,
   menu,
+  muted,
+  dropPosition,
+  dragProps,
 }: {
   depth: number;
   icon: React.ReactNode;
@@ -72,15 +77,25 @@ function TreeRow({
   onClick: () => void;
   toggle?: React.ReactNode;
   menu?: React.ReactNode;
+  /** an ancestor shown only to place a node that matches the search */
+  muted?: boolean;
+  /** where a dragged node would go, drawn as a line above or below the row */
+  dropPosition?: DropPosition | null;
+  dragProps?: React.HTMLAttributes<HTMLDivElement> & {draggable?: boolean};
 }) {
   return (
     <div
       className={cn(
-        "group flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1 text-sm hover:bg-accent",
+        "group relative flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1 text-sm hover:bg-accent",
         active && "bg-accent font-medium text-accent-foreground",
+        muted && "text-muted-foreground",
+        dropPosition && "before:absolute before:inset-x-1 before:h-0.5 before:rounded before:bg-primary",
+        dropPosition === "before" && "before:-top-px",
+        dropPosition === "after" && "before:-bottom-px",
       )}
       style={{paddingLeft: depth * 14 + 4}}
       onClick={onClick}
+      {...dragProps}
     >
       <span className="flex h-5 w-5 shrink-0 items-center justify-center">{toggle}</span>
       <span className="shrink-0 text-muted-foreground [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
@@ -95,6 +110,51 @@ function TreeRow({
 export function AssetTree({owner, isAdmin, nodes, total, unassigned, selected, onSelect, onChanged}: AssetTreeProps) {
   const [collapsed, setCollapsed] = React.useState<Set<string>>(loadCollapsed);
   const [action, setAction] = React.useState<NodeAction | null>(null);
+  const [filter, setFilter] = React.useState("");
+  const [dragging, setDragging] = React.useState<AssetNode | null>(null);
+  const [dropTarget, setDropTarget] = React.useState<{name: string; position: DropPosition} | null>(null);
+  const [sorting, setSorting] = React.useState(false);
+
+  const matches = React.useMemo(() => getMatchedNodes(nodes, filter), [nodes, filter]);
+  const canDrag = isAdmin && !matches && !sorting;
+
+  const saveOrder = (parent: string, names: string[]) => {
+    setSorting(true);
+    AssetNodeBackend.sortAssetNodes(owner, parent, names).then((res) => {
+      if (res.status === "ok") {
+        onChanged();
+      } else {
+        Setting.showMessage("error", res.msg);
+      }
+    }).finally(() => setSorting(false));
+  };
+
+  const moveBy = (node: AssetNode, step: number) => {
+    const names = getChildNodes(nodes, node.parent ?? "").map((n) => n.name);
+    const index = names.indexOf(node.name);
+    const target = index + step;
+    if (index < 0 || target < 0 || target >= names.length) {
+      return;
+    }
+    [names[index], names[target]] = [names[target], names[index]];
+    saveOrder(node.parent ?? "", names);
+  };
+
+  const dropOn = (target: AssetNode, position: DropPosition) => {
+    if (!dragging || dragging.name === target.name || (dragging.parent ?? "") !== (target.parent ?? "")) {
+      return;
+    }
+    const names = getChildNodes(nodes, target.parent ?? "").map((n) => n.name).filter((name) => name !== dragging.name);
+    names.splice(names.indexOf(target.name) + (position === "after" ? 1 : 0), 0, dragging.name);
+    saveOrder(target.parent ?? "", names);
+  };
+
+  const isCustomSorted = (parent: string) => getChildNodes(nodes, parent).some((n) => (n.sortIndex ?? 0) !== 0);
+
+  const getVisibleChildren = (parent: string) => {
+    const children = getChildNodes(nodes, parent);
+    return matches ? children.filter((node) => matches.shown.has(node.name)) : children;
+  };
 
   const toggle = (name: string) => {
     setCollapsed((prev) => {
@@ -114,9 +174,11 @@ export function AssetTree({owner, isAdmin, nodes, total, unassigned, selected, o
   };
 
   const renderNodes = (parent: string, depth: number): React.ReactNode =>
-    getChildNodes(nodes, parent).map((node) => {
-      const children = getChildNodes(nodes, node.name);
-      const isCollapsed = collapsed.has(node.name);
+    getVisibleChildren(parent).map((node) => {
+      const children = getVisibleChildren(node.name);
+      const isCollapsed = !matches && collapsed.has(node.name);
+      const siblings = getChildNodes(nodes, parent);
+      const position = siblings.findIndex((n) => n.name === node.name);
       return (
         <React.Fragment key={node.name}>
           <TreeRow
@@ -125,7 +187,41 @@ export function AssetTree({owner, isAdmin, nodes, total, unassigned, selected, o
             title={<span title={node.description || node.name}>{getNodeTitle(node)}</span>}
             count={node.assetCount}
             active={selected === node.name}
+            muted={matches !== null && !matches.matched.has(node.name)}
             onClick={() => onSelect(node.name)}
+            dropPosition={dropTarget?.name === node.name ? dropTarget.position : null}
+            dragProps={canDrag ? {
+              draggable: true,
+              onDragStart: (e) => {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", node.name);
+                setDragging(node);
+              },
+              onDragOver: (e) => {
+                if (!dragging || dragging.name === node.name || (dragging.parent ?? "") !== parent) {
+                  return;
+                }
+                e.preventDefault();
+                const rect = e.currentTarget.getBoundingClientRect();
+                const next: DropPosition = e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+                if (dropTarget?.name !== node.name || dropTarget.position !== next) {
+                  setDropTarget({name: node.name, position: next});
+                }
+              },
+              onDragLeave: () => setDropTarget((prev) => (prev?.name === node.name ? null : prev)),
+              onDrop: (e) => {
+                e.preventDefault();
+                if (dropTarget?.name === node.name) {
+                  dropOn(node, dropTarget.position);
+                }
+                setDropTarget(null);
+                setDragging(null);
+              },
+              onDragEnd: () => {
+                setDropTarget(null);
+                setDragging(null);
+              },
+            } : undefined}
             toggle={children.length > 0 ? (
               <button
                 type="button"
@@ -151,6 +247,14 @@ export function AssetTree({owner, isAdmin, nodes, total, unassigned, selected, o
                   <DropdownMenuItem onSelect={() => setAction({kind: "rename", node})}>{i18next.t("assetNode:Rename")}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setAction({kind: "move", node})}>{i18next.t("assetNode:Move to")}</DropdownMenuItem>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled={position <= 0 || sorting} onSelect={() => moveBy(node, -1)}>{i18next.t("assetNode:Move up")}</DropdownMenuItem>
+                  <DropdownMenuItem disabled={position < 0 || position >= siblings.length - 1 || sorting} onSelect={() => moveBy(node, 1)}>
+                    {i18next.t("assetNode:Move down")}
+                  </DropdownMenuItem>
+                  {isCustomSorted(node.name) ? (
+                    <DropdownMenuItem disabled={sorting} onSelect={() => saveOrder(node.name, [])}>{i18next.t("assetNode:Sort child nodes by name")}</DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setAction({kind: "delete", node})}>
                     {i18next.t("general:Delete")}
                   </DropdownMenuItem>
@@ -168,15 +272,59 @@ export function AssetTree({owner, isAdmin, nodes, total, unassigned, selected, o
       <div className="mb-1 flex items-center justify-between px-1">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{i18next.t("assetNode:Asset tree")}</span>
         {isAdmin ? (
-          <Button variant="ghost" size="iconSm" className="h-7 w-7" aria-label={i18next.t("assetNode:Add node")} title={i18next.t("assetNode:Add node")} onClick={() => setAction({kind: "add", parent: ""})}>
-            <FolderPlus className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center">
+            {isCustomSorted("") ? (
+              <Button
+                variant="ghost"
+                size="iconSm"
+                className="h-7 w-7"
+                disabled={sorting}
+                aria-label={i18next.t("assetNode:Sort top-level nodes by name")}
+                title={i18next.t("assetNode:Sort top-level nodes by name")}
+                onClick={() => saveOrder("", [])}
+              >
+                <ArrowDownAZ className="h-4 w-4" />
+              </Button>
+            ) : null}
+            <Button variant="ghost" size="iconSm" className="h-7 w-7" aria-label={i18next.t("assetNode:Add node")} title={i18next.t("assetNode:Add node")} onClick={() => setAction({kind: "add", parent: ""})}>
+              <FolderPlus className="h-4 w-4" />
+            </Button>
+          </div>
         ) : null}
       </div>
+      {nodes.length > 0 ? (
+        <div className="relative mb-1 px-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="h-8 pl-7 pr-7 text-sm"
+            value={filter}
+            placeholder={i18next.t("assetNode:Search nodes")}
+            onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setFilter("");
+              }
+            }}
+          />
+          {filter ? (
+            <button
+              type="button"
+              className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label="Clear"
+              onClick={() => setFilter("")}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="max-h-[70vh] overflow-y-auto">
         <TreeRow depth={0} icon={<Layers />} title={i18next.t("assetNode:All assets")} count={total} active={selected === ""} onClick={() => onSelect("")} />
         {renderNodes("", 0)}
-        {unassigned > 0 || selected === NoNode ? (
+        {matches && matches.matched.size === 0 ? (
+          <p className="px-2 py-2 text-xs text-muted-foreground">{i18next.t("assetNode:No matching nodes")}</p>
+        ) : null}
+        {!matches && (unassigned > 0 || selected === NoNode) ? (
           <TreeRow depth={0} icon={<Inbox />} title={i18next.t("assetNode:Not in any node")} count={unassigned} active={selected === NoNode} onClick={() => onSelect(NoNode)} />
         ) : null}
         {isAdmin && nodes.length === 0 ? (

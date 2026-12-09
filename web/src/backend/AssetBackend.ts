@@ -16,8 +16,9 @@ import {get, listQuery, post, type ListParams} from "@/backend/request";
 import * as Setting from "@/lib/setting";
 
 /** `node` keeps the assets in that node or below it, "@none" the assets in no node. */
-export function getAssets(owner: string, params: ListParams = {}, node = "") {
-  return get("/api/get-assets", {...listQuery(owner, params), node});
+/** keyword keeps the assets with every word of it in their name, display name, host, description, tag, platform, protocol or username. */
+export function getAssets(owner: string, params: ListParams = {}, node = "", keyword = "") {
+  return get("/api/get-assets", {...listQuery(owner, params), node, keyword});
 }
 
 /** xlsx is an Excel workbook in base64, read instead of csv when it is set. */
