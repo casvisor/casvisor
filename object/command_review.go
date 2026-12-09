@@ -298,6 +298,55 @@ func WaitCommandReview(id string, cancel <-chan struct{}) (*CommandReview, error
 	}
 }
 
+// WaitCommandReviewFor waits at most d for the review and, unlike WaitCommandReview, leaves it
+// pending when the time is up, for a caller like an AI agent that asks again later with the
+// same command. An approval is used up here, so the review comes back as Used when the command
+// may run.
+func WaitCommandReviewFor(id string, d time.Duration) (*CommandReview, error) {
+	wake := make(chan struct{})
+	reviewWakers.Store(id, wake)
+	defer func() { reviewWakers.CompareAndDelete(id, wake) }()
+
+	deadline := time.NewTimer(d)
+	defer deadline.Stop()
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		review, err := GetCommandReview(id)
+		if err != nil {
+			return nil, err
+		}
+		if review == nil {
+			return nil, fmt.Errorf("the command review: %s does not exist", id)
+		}
+
+		switch review.Status {
+		case CommandReviewPending:
+		case CommandReviewApproved:
+			used, err := ConsumeCommandReview(id)
+			if err != nil {
+				return nil, err
+			}
+			if used {
+				review.Status = CommandReviewUsed
+				return review, nil
+			}
+			continue
+		default:
+			return review, nil
+		}
+
+		select {
+		case <-deadline.C:
+			return review, nil
+		case <-wake:
+			wake = make(chan struct{})
+			reviewWakers.Store(id, wake)
+		case <-ticker.C:
+		}
+	}
+}
+
 // GetReviewOutcome tells why a held command did not run, or "" when it was approved.
 func (review *CommandReview) GetReviewOutcome() string {
 	switch review.Status {

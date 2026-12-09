@@ -72,6 +72,9 @@ var userApis = map[string]bool{
 	"/api/add-kubernetes-token":     true,
 	"/api/get-kubernetes-tokens":    true,
 	"/api/revoke-kubernetes-token":  true,
+	"/api/get-agent-tokens":         true,
+	"/api/add-agent-token":          true,
+	"/api/revoke-agent-token":       true,
 
 	"/api/get-session-files":     true,
 	"/api/download-session-file": true,

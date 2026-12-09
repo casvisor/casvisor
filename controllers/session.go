@@ -226,5 +226,21 @@ func (c *ApiController) StopSession() {
 		return
 	}
 
+	// stopping a session of an agent stops the agent, which would otherwise open another one
+	if tokenId := object.GetAgentTokenOfSession(sessionId); tokenId != "" {
+		token, err := object.GetAgentToken(tokenId)
+		if err != nil {
+			c.ResponseError(err.Error())
+			return
+		}
+		if token != nil && !token.IsRevoked {
+			err = object.RevokeAgentToken(token, getUserId(c.GetSessionUser()))
+			if err != nil {
+				c.ResponseError(err.Error())
+				return
+			}
+		}
+	}
+
 	c.ResponseOk()
 }

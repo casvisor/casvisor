@@ -56,6 +56,24 @@ paths:
           description: The Response object
           schema:
             $ref: '#/definitions/controllers.Response'
+  /add-agent-token:
+    post:
+      tags:
+      - Agent Token API
+      description: issue an agent token for the signed-in user, which an AI agent like Claude Code or Codex puts in the Authorization header to call the tools of the MCP server at /api/mcp; the agent reaches SSH assets with the user's permissions, and every command goes through the command rules
+      operationId: ApiController.AddAgentToken
+      parameters:
+      - in: body
+        name: body
+        description: The display name, the assets it is limited to, whether it is read-only, and how many hours it lasts
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.AgentTokenRequest'
+      responses:
+        "200":
+          description: The Response object
+          schema:
+            $ref: '#/definitions/controllers.NewAgentToken'
   /add-asset:
     post:
       tags:
@@ -1420,6 +1438,19 @@ paths:
             type: array
             items:
               $ref: '#/definitions/object.AccountTemplate'
+  /get-agent-tokens:
+    get:
+      tags:
+      - Agent Token API
+      description: 'list the agent tokens that are still valid: the user''s own, and those of the whole organization for administrators'
+      operationId: ApiController.GetAgentTokens
+      responses:
+        "200":
+          description: The Response object
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/object.AgentToken'
   /get-asset:
     get:
       tags:
@@ -2973,6 +3004,23 @@ paths:
           description: The Response object
           schema:
             $ref: '#/definitions/controllers.Response'
+  /revoke-agent-token:
+    post:
+      tags:
+      - Agent Token API
+      description: revoke an agent token, the user's own or, for administrators, any of the organization, and end the sessions of its agent
+      operationId: ApiController.RevokeAgentToken
+      parameters:
+      - in: query
+        name: id
+        description: The id of the agent token
+        required: true
+        type: string
+      responses:
+        "200":
+          description: The Response object
+          schema:
+            $ref: '#/definitions/controllers.Response'
   /revoke-database-token:
     post:
       tags:
@@ -3767,6 +3815,21 @@ definitions:
         type: string
       endTime:
         type: string
+  controllers.AgentTokenRequest:
+    title: AgentTokenRequest
+    type: object
+    properties:
+      assets:
+        type: array
+        items:
+          type: string
+      displayName:
+        type: string
+      hours:
+        type: integer
+        format: int64
+      readOnly:
+        type: boolean
   controllers.ClientToken:
     title: ClientToken
     type: object
@@ -3813,6 +3876,16 @@ definitions:
       code:
         type: string
       password:
+        type: string
+  controllers.NewAgentToken:
+    title: NewAgentToken
+    type: object
+    properties:
+      expireTime:
+        type: string
+      name:
+        type: string
+      token:
         type: string
   controllers.PasswordForm:
     title: PasswordForm
@@ -4234,6 +4307,36 @@ definitions:
       updatedTime:
         type: string
       username:
+        type: string
+  object.AgentToken:
+    title: AgentToken
+    type: object
+    properties:
+      assets:
+        type: array
+        items:
+          type: string
+      clientIp:
+        type: string
+      createdTime:
+        type: string
+      displayName:
+        type: string
+      expireTime:
+        type: string
+      isRevoked:
+        type: boolean
+      lastUsedTime:
+        type: string
+      name:
+        type: string
+      owner:
+        type: string
+      readOnly:
+        type: boolean
+      revokedBy:
+        type: string
+      user:
         type: string
   object.Asset:
     title: Asset

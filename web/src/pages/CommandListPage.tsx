@@ -60,7 +60,7 @@ export default function CommandListPage() {
       title: i18next.t("command:Command"),
       width: 360,
       searchable: true,
-      render: (value) => <code className="break-all font-mono text-xs">{value}</code>,
+      render: (value) => <code className="line-clamp-6 whitespace-pre-wrap break-all font-mono text-xs" title={value}>{value}</code>,
     },
     {
       dataIndex: "action",

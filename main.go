@@ -30,6 +30,7 @@ import (
 	"github.com/casvisor/casvisor/dbproxy"
 	"github.com/casvisor/casvisor/demo"
 	"github.com/casvisor/casvisor/kubeproxy"
+	"github.com/casvisor/casvisor/mcpserver"
 	"github.com/casvisor/casvisor/object"
 	"github.com/casvisor/casvisor/rbrowser"
 	"github.com/casvisor/casvisor/rdgateway"
@@ -94,6 +95,8 @@ func main() {
 	// kubectl reaches the API servers of Kubernetes assets through the proxy, with streams that beego must not read
 	beego.InsertFilter("*", beego.BeforeStatic, kubeproxy.Filter)
 	beego.InsertFilter("*", beego.BeforeStatic, routers.RejectEncodedBody)
+	// AI agents call the tools of the MCP server with agent tokens, not with the sessions of the console
+	beego.InsertFilter("*", beego.BeforeStatic, mcpserver.Filter)
 	beego.SetStaticPath("/swagger", "swagger")
 	beego.InsertFilter("/metrics", beego.BeforeRouter, routers.MetricsFilter)
 	// https://studygolang.com/articles/2303
@@ -130,6 +133,7 @@ func main() {
 	object.StartJobScheduler()
 	object.StartAccountRiskScanner()
 	object.StartNetworkGatewayChecker()
+	object.StartAgentSessionChecker()
 
 	// The profiles of a running server, on an address of its own that is
 	// only set where it is needed, such as 127.0.0.1:6060.

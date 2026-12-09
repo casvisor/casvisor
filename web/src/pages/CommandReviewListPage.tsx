@@ -71,7 +71,7 @@ function ReviewDialog({review, approve, onClose}: {review: CommandReview; approv
             {[Setting.getShortName(review.user), review.asset, review.clientIp].filter(Boolean).join(", ")}
           </DialogDescription>
         </DialogHeader>
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md border bg-muted p-3 font-mono text-xs">{review.text}</pre>
+        <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-md border bg-muted p-3 font-mono text-xs">{review.text}</pre>
         {approve ? <p className="text-sm text-muted-foreground">{i18next.t("command:The command runs as soon as it is approved")}</p> : null}
         <Textarea value={comment} rows={3} placeholder={i18next.t("command:Comment, shown to the user")} onChange={(e) => setComment(e.target.value)} />
         <DialogFooter>
@@ -111,7 +111,7 @@ export default function CommandReviewListPage() {
       title: i18next.t("command:Command"),
       width: 320,
       searchable: true,
-      render: (value) => <code className="line-clamp-3 break-all font-mono text-xs" title={value}>{value}</code>,
+      render: (value) => <code className="line-clamp-3 whitespace-pre-wrap break-all font-mono text-xs" title={value}>{value}</code>,
     },
     {
       dataIndex: "status",
@@ -151,7 +151,7 @@ export default function CommandReviewListPage() {
       render: (value, review) => {
         const label = Setting.getShortName(value).slice(0, 8);
         // a command still waiting can be looked at in the session it waits in
-        return review.status === "Pending" && value?.includes("/") ? (
+        return review.status === "Pending" && value?.includes("/") && review.protocol !== "mcp" ? (
           <Link to={`/sessions/${Setting.getIdPath(value)}/monitor`} target="_blank" rel="noreferrer" title={i18next.t("command:Watch the session")} className="font-mono text-xs text-primary underline-offset-4 hover:underline">{label}</Link>
         ) : (
           <Link to={`/commands?session=${encodeURIComponent(value)}`} className="font-mono text-xs underline-offset-4 hover:underline">{label}</Link>

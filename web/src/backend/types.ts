@@ -499,6 +499,20 @@ export interface SshKey {
   lastUsedTime: string;
 }
 
+export interface AgentToken {
+  owner: string;
+  name: string;
+  createdTime: string;
+  displayName: string;
+  user: string;
+  /** the assets the agent may reach, any the user may reach when empty */
+  assets: string[] | null;
+  readOnly: boolean;
+  clientIp: string;
+  expireTime: string;
+  lastUsedTime: string;
+}
+
 export interface SshGateway {
   enabled: boolean;
   host: string;

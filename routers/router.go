@@ -231,6 +231,11 @@ func initAPI() {
 	beego.Router("/api/add-kubernetes-token", &controllers.ApiController{}, "POST:AddKubernetesToken")
 	beego.Router("/api/get-kubernetes-tokens", &controllers.ApiController{}, "GET:GetKubernetesTokens")
 	beego.Router("/api/revoke-kubernetes-token", &controllers.ApiController{}, "POST:RevokeKubernetesToken")
+
+	beego.Router("/api/get-agent-tokens", &controllers.ApiController{}, "GET:GetAgentTokens")
+	beego.Router("/api/add-agent-token", &controllers.ApiController{}, "POST:AddAgentToken")
+	beego.Router("/api/revoke-agent-token", &controllers.ApiController{}, "POST:RevokeAgentToken")
+
 	beego.Router("/api/get-web-asset-url", &controllers.ApiController{}, "POST:GetWebAssetUrl")
 	beego.Router("/api/get-remote-browser", &controllers.ApiController{}, "GET:GetRemoteBrowser")
 	beego.Router("/api/get-asset-browser", &controllers.ApiController{}, "GET:GetAssetBrowser")

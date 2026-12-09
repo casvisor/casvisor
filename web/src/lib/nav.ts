@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import i18next from "i18next";
-import {ArchiveRestore, Boxes, CalendarClock, ChartColumn, Cable, ShieldQuestion, UserCog, ClipboardCheck, Cloud, DatabaseZap, FileCode, History, House, KeyRound, KeySquare, LayoutDashboard, ListChecks, LogIn, MonitorPlay, Network, PackageCheck, ScrollText, Server, Settings, ShieldAlert, ShieldCheck, SquareTerminal, UserCheck, Users, Webhook, type LucideIcon} from "lucide-react";
+import {ArchiveRestore, Bot, Boxes, CalendarClock, ChartColumn, Cable, ShieldQuestion, UserCog, ClipboardCheck, Cloud, DatabaseZap, FileCode, History, House, KeyRound, KeySquare, LayoutDashboard, ListChecks, LogIn, MonitorPlay, Network, PackageCheck, ScrollText, Server, Settings, ShieldAlert, ShieldCheck, SquareTerminal, UserCheck, Users, Webhook, type LucideIcon} from "lucide-react";
 import * as Setting from "@/lib/setting";
 import type {Account} from "@/hooks/use-account";
 
@@ -115,6 +115,12 @@ export function getNavGroups(account: Account | null | undefined): NavGroup[] {
     label: i18next.t("general:SSH keys"),
     icon: KeySquare,
     description: i18next.t("general:Connect to SSH assets with ssh, scp, sftp, Xshell or VS Code"),
+  });
+  accountItems.push({
+    key: "/agent-tokens",
+    label: i18next.t("general:Agent tokens"),
+    icon: Bot,
+    description: i18next.t("general:Let AI agents like Claude Code and Codex work on SSH assets, with your permissions and under the command rules"),
   });
   accountItems.push({
     key: "/database-tokens",

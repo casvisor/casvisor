@@ -41,12 +41,14 @@ const (
 	ConnectMethodKubectl = "kubectl"
 	// ConnectMethodDatabase is a database client (DBeaver, Navicat, mysql, psql) through the database proxy
 	ConnectMethodDatabase = "Database client"
+	// ConnectMethodAgent is an AI agent, like Claude Code or Codex, through the MCP server with an agent token
+	ConnectMethodAgent = "AI agent"
 
 	ConnectActionAllow  = "Allow"
 	ConnectActionReject = "Reject"
 )
 
-var connectMethods = []string{ConnectMethodWeb, ConnectMethodSsh, ConnectMethodSftp, ConnectMethodForward, ConnectMethodRdp, ConnectMethodKubectl, ConnectMethodDatabase}
+var connectMethods = []string{ConnectMethodWeb, ConnectMethodSsh, ConnectMethodSftp, ConnectMethodForward, ConnectMethodRdp, ConnectMethodKubectl, ConnectMethodDatabase, ConnectMethodAgent}
 
 // ConnectRule allows or rejects ways to connect to assets, for the users, assets and accounts it
 // covers. Rules are tried by priority, the smallest first, and the first rule that matches decides;
@@ -237,6 +239,8 @@ func getConnectMethodName(method string) string {
 		return "kubectl"
 	case ConnectMethodDatabase:
 		return "a database client"
+	case ConnectMethodAgent:
+		return "an AI agent"
 	}
 	return method
 }
