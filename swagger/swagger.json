@@ -1776,6 +1776,12 @@
                     },
                     {
                         "in": "query",
+                        "name": "keyword",
+                        "description": "Only the assets with every word of it in their name, display name, host, description, tag, platform, protocol or username",
+                        "type": "string"
+                    },
+                    {
+                        "in": "query",
                         "name": "format",
                         "description": "csv (default) or xlsx",
                         "type": "string"
@@ -2440,6 +2446,18 @@
                         "name": "p",
                         "description": "The number of the page",
                         "required": true,
+                        "type": "string"
+                    },
+                    {
+                        "in": "query",
+                        "name": "node",
+                        "description": "Only the assets in this node or below it, @none for the assets in no node",
+                        "type": "string"
+                    },
+                    {
+                        "in": "query",
+                        "name": "keyword",
+                        "description": "Only the assets with every word of it in their name, display name, host, description, tag, platform, protocol or username",
                         "type": "string"
                     }
                 ],
@@ -4763,6 +4781,34 @@
                 }
             }
         },
+        "/sort-asset-nodes": {
+            "post": {
+                "tags": [
+                    "Asset Node API"
+                ],
+                "description": "put the child nodes of a node, or the top-level nodes when parent is empty, in the given order; the nodes left out keep their places after them",
+                "operationId": "ApiController.SortAssetNodes",
+                "parameters": [
+                    {
+                        "in": "body",
+                        "name": "body",
+                        "description": "The owner, the parent and the names of its child nodes in order",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.sortAssetNodesForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The Response object",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/start-account-risk-scan": {
             "post": {
                 "tags": [
@@ -6082,6 +6128,24 @@
                 }
             }
         },
+        "controllers.sortAssetNodesForm": {
+            "title": "sortAssetNodesForm",
+            "type": "object",
+            "properties": {
+                "nodes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "owner": {
+                    "type": "string"
+                },
+                "parent": {
+                    "type": "string"
+                }
+            }
+        },
         "object": {
             "title": "object",
             "type": "object"
@@ -6459,6 +6523,10 @@
                 "protocol": {
                     "type": "string"
                 },
+                "sortIndex": {
+                    "type": "integer",
+                    "format": "int64"
+                },
                 "tag": {
                     "type": "string"
                 },
@@ -6610,6 +6678,10 @@
                 },
                 "parent": {
                     "type": "string"
+                },
+                "sortIndex": {
+                    "type": "integer",
+                    "format": "int64"
                 },
                 "updatedTime": {
                     "type": "string"
