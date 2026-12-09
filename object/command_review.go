@@ -175,20 +175,23 @@ func ReviewCommand(id string, reviewer *casdoorsdk.User, approve bool, comment s
 		return nil, fmt.Errorf("the command review: %s is %s, only a pending one can be reviewed", id, strings.ToLower(review.Status))
 	}
 
-	reviewerId := util.GetIdFromOwnerAndName(reviewer.Owner, reviewer.Name)
-	if reviewerId == review.User || reviewerId == review.Operator {
-		return nil, fmt.Errorf("you can not review your own command")
-	}
-
 	rule, err := GetCommandRule(review.Rule)
 	if err != nil {
 		return nil, err
 	}
+
+	reviewerId := util.GetIdFromOwnerAndName(reviewer.Owner, reviewer.Name)
+	// the user who issued an agent token watches over its agent and may approve what it does
+	byAgentOwner := review.Protocol == agentCommandProtocol && reviewerId == review.User && (rule == nil || !rule.AdminOnly)
+	if !byAgentOwner && (reviewerId == review.User || reviewerId == review.Operator) {
+		return nil, fmt.Errorf("you can not review your own command")
+	}
+
 	allowed := IsAdminUser(reviewer) && (reviewer.Owner == "built-in" || reviewer.Owner == review.Owner)
 	if rule != nil {
 		allowed = rule.CanReviewCommand(reviewer)
 	}
-	if !allowed {
+	if !allowed && !byAgentOwner {
 		return nil, fmt.Errorf("you are not a reviewer of the command rule: %s", review.Rule)
 	}
 
@@ -431,6 +434,14 @@ func FindCommandReview(owner string, session string, text string) (*CommandRevie
 		}
 	}
 	return nil, nil
+}
+
+// GetAgentCommandReviews returns the latest commands of the user's agents that rules held for review.
+func GetAgentCommandReviews(owner string, user string) ([]*CommandReview, error) {
+	expireCommandReviews(owner)
+	reviews := []*CommandReview{}
+	err := adapter.engine.Desc("created_time").Limit(50).Find(&reviews, &CommandReview{Owner: owner, User: user, Protocol: agentCommandProtocol})
+	return reviews, err
 }
 
 // CancelSessionCommandReviews withdraws the commands of an ended session that still wait.

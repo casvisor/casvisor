@@ -51,7 +51,10 @@ type CommandRule struct {
 	// Reviewers are the administrators who may approve the commands a Review rule holds, all
 	// administrators of the organization when empty
 	Reviewers []string `xorm:"mediumtext" json:"reviewers"`
-	IsEnabled bool     `json:"isEnabled"`
+	// AdminOnly keeps the user who issued an agent token from approving the commands of its agent,
+	// which only the reviewers may then approve
+	AdminOnly bool `json:"adminOnly"`
+	IsEnabled bool `json:"isEnabled"`
 }
 
 func GetCommandRuleCount(owner, field, value string) (int64, error) {

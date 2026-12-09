@@ -49,3 +49,11 @@ export function getCommandReviews(owner: string, status: string, params: ListPar
 export function reviewCommand(id: string, approve: boolean, comment: string) {
   return post("/api/review-command", {}, {id, approve, comment});
 }
+
+export function getAgentReviews() {
+  return get("/api/get-agent-reviews");
+}
+
+export function reviewAgentCommand(id: string, approve: boolean, comment: string) {
+  return post("/api/review-agent-command", {}, {id, approve, comment});
+}

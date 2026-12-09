@@ -16,6 +16,7 @@ package demo
 
 import (
 	"net"
+	"slices"
 	"strconv"
 
 	"github.com/beego/beego/logs"
@@ -77,6 +78,12 @@ func addDemoData(owner string, sshAddress string, vncAddress string) error {
 			Host: sshHost, Port: sshPort, Username: Username, Password: Password,
 		},
 		{
+			Owner: owner, Name: "demo-web", DisplayName: "Demo web server (nginx answers 502)",
+			Description: "A sandboxed web server for AI agents to fix: nginx proxies the shop to the wrong port",
+			Tag:         "demo", Os: "Linux", Protocol: "SSH",
+			Host: sshHost, Port: sshPort, Username: WebUsername, Password: Password,
+		},
+		{
 			Owner: owner, Name: "demo-vnc", DisplayName: "Demo desktop (VNC)",
 			Description: "A private desktop to type and draw on",
 			Tag:         "demo", Os: "Linux", Protocol: "VNC",
@@ -100,6 +107,7 @@ func addDemoData(owner string, sshAddress string, vncAddress string) error {
 		}
 	}
 
+	actions := []string{object.ActionConnect, object.ActionCopy, object.ActionPaste, object.ActionUpload, object.ActionDownload}
 	permission, err := object.GetPermission(owner + "/demo-everyone")
 	if err != nil {
 		return err
@@ -110,11 +118,55 @@ func addDemoData(owner string, sshAddress string, vncAddress string) error {
 			DisplayName: "Everyone can use the demo assets",
 			Users:       []string{"*"},
 			AssetTags:   []string{"demo"},
-			Actions:     []string{object.ActionConnect, object.ActionCopy, object.ActionPaste},
+			Actions:     actions,
 			IsEnabled:   true,
 		})
+		if err != nil {
+			return err
+		}
+	} else if !slices.Contains(permission.Actions, object.ActionUpload) {
+		// the file tools of AI agents read and write files
+		permission.Actions = actions
+		_, err = object.UpdatePermission(permission.GetId(), permission)
+		if err != nil {
+			return err
+		}
 	}
-	return err
+
+	rules := []*object.CommandRule{
+		{
+			Owner: owner, Name: "demo-block-recursive-delete", DisplayName: "Block recursive deletes",
+			Description: "rm -r and rm -rf are refused on the demo servers, for people and AI agents alike",
+			Pattern:     `\brm\s+(\S+\s+)*(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(\s|$)`,
+			Action:      object.CommandActionBlock,
+			AssetTags:   []string{"demo"},
+			IsEnabled:   true,
+		},
+		{
+			Owner: owner, Name: "demo-review-etc-changes", DisplayName: "Approve changes to /etc",
+			Description: "Writing a file under /etc on the demo web server waits for approval; the user who issued an AI agent's token approves its changes on the Agent approvals page",
+			Pattern:     `^sftp put /etc/|(\bsed\b.*\s-[a-zA-Z]*i|\btee\b|>|\bcp\b|\bmv\b|\binstall\b|\bln\b|\btruncate\b|\bchmod\b|\bchown\b).*\s/etc/`,
+			Action:      object.CommandActionReview,
+			Assets:      []string{"demo-web"},
+			IsEnabled:   true,
+		},
+	}
+	for _, rule := range rules {
+		existing, err := object.GetCommandRule(rule.GetId())
+		if err != nil {
+			return err
+		}
+		if existing != nil {
+			continue
+		}
+		rule.CreatedTime = util.GetCurrentTime()
+		rule.UpdatedTime = rule.CreatedTime
+		_, err = object.AddCommandRule(rule)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func splitAddress(address string) (string, int, error) {

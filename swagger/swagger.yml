@@ -1438,6 +1438,19 @@ paths:
             type: array
             items:
               $ref: '#/definitions/object.AccountTemplate'
+  /get-agent-reviews:
+    get:
+      tags:
+      - Agent Token API
+      description: list the latest commands of the signed-in user's AI agents that command rules held for review
+      operationId: ApiController.GetAgentReviews
+      responses:
+        "200":
+          description: The Response object
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/object.CommandReview'
   /get-agent-tokens:
     get:
       tags:
@@ -2946,6 +2959,24 @@ paths:
           description: The Response object
           schema:
             $ref: '#/definitions/object.AccountRestoreReport'
+  /review-agent-command:
+    post:
+      tags:
+      - Agent Token API
+      description: approve or reject a command of the signed-in user's AI agent that a command rule held for review, unless the rule leaves it to administrators
+      operationId: ApiController.ReviewAgentCommand
+      parameters:
+      - in: body
+        name: body
+        description: The id of the command review, whether to approve it, and a comment
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.reviewCommandForm'
+      responses:
+        "200":
+          description: The Response object
+          schema:
+            $ref: '#/definitions/object.CommandReview'
   /review-command:
     post:
       tags:
@@ -4721,6 +4752,8 @@ definitions:
     properties:
       action:
         type: string
+      adminOnly:
+        type: boolean
       assetTags:
         type: array
         items:

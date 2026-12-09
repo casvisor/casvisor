@@ -123,6 +123,12 @@ export function getNavGroups(account: Account | null | undefined): NavGroup[] {
     description: i18next.t("general:Let AI agents like Claude Code and Codex work on SSH assets, with your permissions and under the command rules"),
   });
   accountItems.push({
+    key: "/agent-reviews",
+    label: i18next.t("general:Agent approvals"),
+    icon: ShieldQuestion,
+    description: i18next.t("general:Approve or reject what your AI agents want to do, which command rules hold for review"),
+  });
+  accountItems.push({
     key: "/database-tokens",
     label: i18next.t("general:Database tokens"),
     icon: DatabaseZap,

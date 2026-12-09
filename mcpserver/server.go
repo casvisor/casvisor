@@ -115,7 +115,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		writeHttpError(w, http.StatusUnauthorized, "a valid agent token is required in the Authorization header, create one on the Agent tokens page of Casvisor")
 		return
 	}
-	caller, err := object.NewAgentCaller(token, util.GetClientIp(r), r.UserAgent())
+	caller, err := object.NewAgentCaller(token, util.GetClientIp(r), r.UserAgent(), util.GetRequestScheme(r)+"://"+r.Host)
 	if err != nil {
 		writeHttpError(w, http.StatusForbidden, err.Error())
 		return

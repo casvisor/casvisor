@@ -564,6 +564,7 @@ export interface CommandRule {
   assetTags: string[] | null;
   /** the administrators who may approve what a Review rule holds, all of them when empty */
   reviewers?: string[] | null;
+  adminOnly?: boolean;
   isEnabled: boolean;
 }
 

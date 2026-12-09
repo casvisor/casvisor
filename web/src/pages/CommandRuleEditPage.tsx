@@ -139,6 +139,11 @@ export default function CommandRuleEditPage() {
           <MultiSelect creatable value={rule.reviewers ?? []} options={getPrincipalOptions(users, false)} onChange={(value) => updateField("reviewers", value)} />
         </FormRow>
       ) : null}
+      {rule.action === "Review" ? (
+        <FormRow label={i18next.t("command:Only reviewers approve AI agents")} tooltip={i18next.t("command:Only reviewers approve AI agents - Tooltip")}>
+          <Switch checked={!!rule.adminOnly} onCheckedChange={(checked) => updateField("adminOnly", checked)} />
+        </FormRow>
+      ) : null}
       <FormRow labelKey="permission:Users">
         <MultiSelect
           creatable

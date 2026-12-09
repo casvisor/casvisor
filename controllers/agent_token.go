@@ -17,6 +17,7 @@ package controllers
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/casvisor/casvisor/conf"
 	"github.com/casvisor/casvisor/object"
@@ -24,6 +25,9 @@ import (
 
 // demoAgentTokenHours is how long an agent token lasts at most in demo mode.
 const demoAgentTokenHours = 24
+
+// demoAgentTokenCount is how many active agent tokens a user may have in demo mode.
+const demoAgentTokenCount = 3
 
 type AgentTokenRequest struct {
 	DisplayName string   `json:"displayName"`
@@ -62,7 +66,8 @@ func (c *ApiController) GetAgentTokens() {
 		return
 	}
 
-	c.ResponseOk(tokens)
+	// data2 tells the page whether this is the demo site, to show how to try agents on it
+	c.ResponseOk(tokens, conf.GetConfigBool("isDemoMode"))
 }
 
 // AddAgentToken
@@ -85,8 +90,25 @@ func (c *ApiController) AddAgentToken() {
 		c.ResponseError(err.Error())
 		return
 	}
-	if conf.GetConfigBool("isDemoMode") && (req.Hours <= 0 || req.Hours > demoAgentTokenHours) {
-		req.Hours = demoAgentTokenHours
+	if conf.GetConfigBool("isDemoMode") {
+		if req.Hours <= 0 || req.Hours > demoAgentTokenHours {
+			req.Hours = demoAgentTokenHours
+		}
+		tokens, err := object.GetAgentTokens(user.Owner, getUserId(user))
+		if err != nil {
+			c.ResponseError(err.Error())
+			return
+		}
+		active := 0
+		for _, token := range tokens {
+			if token.IsActive(time.Now()) {
+				active++
+			}
+		}
+		if active >= demoAgentTokenCount {
+			c.ResponseError(fmt.Sprintf("the demo site allows at most %d active agent tokens per user, revoke one first", demoAgentTokenCount))
+			return
+		}
 	}
 
 	token, value, err := object.AddAgentToken(&object.AgentToken{
@@ -141,4 +163,64 @@ func (c *ApiController) RevokeAgentToken() {
 	}
 
 	c.ResponseOk()
+}
+
+// GetAgentReviews
+// @Title GetAgentReviews
+// @Tag Agent Token API
+// @Description list the latest commands of the signed-in user's AI agents that command rules held for review
+// @Success 200 {array} object.CommandReview The Response object
+// @router /get-agent-reviews [get]
+func (c *ApiController) GetAgentReviews() {
+	user := c.GetSessionUser()
+	if user == nil {
+		c.ResponseError("please sign in first")
+		return
+	}
+
+	reviews, err := object.GetAgentCommandReviews(user.Owner, getUserId(user))
+	if err != nil {
+		c.ResponseError(err.Error())
+		return
+	}
+
+	c.ResponseOk(reviews)
+}
+
+// ReviewAgentCommand
+// @Title ReviewAgentCommand
+// @Tag Agent Token API
+// @Description approve or reject a command of the signed-in user's AI agent that a command rule held for review, unless the rule leaves it to administrators
+// @Param   body    body   controllers.reviewCommandForm  true        "The id of the command review, whether to approve it, and a comment"
+// @Success 200 {object} object.CommandReview The Response object
+// @router /review-agent-command [post]
+func (c *ApiController) ReviewAgentCommand() {
+	user := c.GetSessionUser()
+	if user == nil {
+		c.ResponseError("please sign in first")
+		return
+	}
+
+	var form reviewCommandForm
+	err := json.Unmarshal(c.Ctx.Input.RequestBody, &form)
+	if err != nil {
+		c.ResponseError(err.Error())
+		return
+	}
+	review, err := object.GetCommandReview(form.Id)
+	if err != nil {
+		c.ResponseError(err.Error())
+		return
+	}
+	if review == nil || review.User != getUserId(user) || review.Protocol != "mcp" {
+		c.ResponseError(fmt.Sprintf("the command review: %s does not exist", form.Id))
+		return
+	}
+
+	review, err = object.ReviewCommand(form.Id, user, form.Approve, form.Comment)
+	if err != nil {
+		c.ResponseError(err.Error())
+		return
+	}
+	c.ResponseOk(review)
 }

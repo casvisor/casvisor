@@ -235,6 +235,8 @@ func initAPI() {
 	beego.Router("/api/get-agent-tokens", &controllers.ApiController{}, "GET:GetAgentTokens")
 	beego.Router("/api/add-agent-token", &controllers.ApiController{}, "POST:AddAgentToken")
 	beego.Router("/api/revoke-agent-token", &controllers.ApiController{}, "POST:RevokeAgentToken")
+	beego.Router("/api/get-agent-reviews", &controllers.ApiController{}, "GET:GetAgentReviews")
+	beego.Router("/api/review-agent-command", &controllers.ApiController{}, "POST:ReviewAgentCommand")
 
 	beego.Router("/api/get-web-asset-url", &controllers.ApiController{}, "POST:GetWebAssetUrl")
 	beego.Router("/api/get-remote-browser", &controllers.ApiController{}, "GET:GetRemoteBrowser")

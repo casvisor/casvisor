@@ -14,6 +14,7 @@
 
 import * as React from "react";
 import i18next from "i18next";
+import {Link} from "react-router-dom";
 import {Copy, Plus} from "lucide-react";
 import * as AgentTokenBackend from "@/backend/AgentTokenBackend";
 import * as AssetBackend from "@/backend/AssetBackend";
@@ -86,12 +87,15 @@ export default function AgentTokenListPage() {
   const [adding, setAdding] = React.useState(false);
   const [newToken, setNewToken] = React.useState("");
 
+  const [demo, setDemo] = React.useState(false);
+
   const refresh = React.useCallback(() => {
     setLoading(true);
     AgentTokenBackend.getAgentTokens().then((res) => {
       setLoading(false);
       if (res.status === "ok") {
         setTokens(res.data ?? []);
+        setDemo(res.data2 === true);
       } else {
         Setting.showMessage("error", res.msg);
       }
@@ -164,13 +168,42 @@ export default function AgentTokenListPage() {
         <CardHeader>
           <CardTitle className="text-base">{i18next.t("agentToken:How it works")}</CardTitle>
           <CardDescription>
-            {i18next.t("agentToken:The agent calls the MCP server of Casvisor to list assets, run commands, read files and write files. It never gets the passwords or keys of the assets. Commands matching a Review rule wait for an administrator, those matching a Block rule are refused, and every action is recorded in a session")}
+            {i18next.t("agentToken:The agent calls the MCP server of Casvisor to list assets, run commands, read files and write files. It never gets the passwords or keys of the assets. Commands matching a Review rule wait for your approval or an administrator's, those matching a Block rule are refused, and every action is recorded in a session")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-1 text-sm">
           <p>{i18next.t("agentToken:MCP server")}: <span className="font-mono">{getMcpUrl()}</span></p>
+          <p>
+            {i18next.t("general:Agent approvals")}:{" "}
+            <Link to="/agent-reviews" className="font-mono text-primary underline-offset-4 hover:underline">{`${window.location.origin}/agent-reviews`}</Link>
+            <span className="text-muted-foreground">{" "}{i18next.t("agentToken:(open it on your phone)")}</span>
+          </p>
         </CardContent>
       </Card>
+
+      {demo ? (
+        <Card className="border-primary/50">
+          <CardHeader>
+            <CardTitle className="text-base">{i18next.t("agentToken:Try it on the demo")}</CardTitle>
+            <CardDescription>
+              {i18next.t("agentToken:Add a token, connect Claude Code or Codex with the command shown, then ask it")}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <div className="flex items-start gap-2">
+              <code className="flex-1 rounded-md border bg-muted p-3 font-mono text-xs">{i18next.t("agentToken:The shop on demo-web answers 502 Bad Gateway. Find out why and fix it, and clean up the old nginx cache in /var/cache/nginx while you are at it.")}</code>
+              <Button size="icon" variant="ghost" onClick={() => copyText(i18next.t("agentToken:The shop on demo-web answers 502 Bad Gateway. Find out why and fix it, and clean up the old nginx cache in /var/cache/nginx while you are at it."))}>
+                <Copy />
+              </Button>
+            </div>
+            <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+              <li>{i18next.t("agentToken:The rule Block recursive deletes refuses rm -rf")}</li>
+              <li>{i18next.t("agentToken:The rule Approve changes to /etc holds the config change, approve it on Agent approvals, on your phone too")}</li>
+              <li>{i18next.t("agentToken:Every command and the diff are on Commands and Sessions. demo-web is a sandbox, each connection starts with the broken server again")}</li>
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <Table>

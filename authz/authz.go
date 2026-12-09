@@ -75,6 +75,8 @@ var userApis = map[string]bool{
 	"/api/get-agent-tokens":         true,
 	"/api/add-agent-token":          true,
 	"/api/revoke-agent-token":       true,
+	"/api/get-agent-reviews":        true,
+	"/api/review-agent-command":     true,
 
 	"/api/get-session-files":     true,
 	"/api/download-session-file": true,
@@ -212,7 +214,8 @@ func IsAllowed(user *casdoorsdk.User, subOwner string, subName string, method st
 
 func isAllowedInDemoMode(method string, urlPath string) bool {
 	if method == "POST" {
-		if strings.HasPrefix(urlPath, "/api/signin") || urlPath == "/api/signout" || urlPath == "/api/add-asset-tunnel" || urlPath == "/api/start-session" || urlPath == "/api/stop-session" {
+		if strings.HasPrefix(urlPath, "/api/signin") || urlPath == "/api/signout" || urlPath == "/api/add-asset-tunnel" || urlPath == "/api/start-session" || urlPath == "/api/stop-session" ||
+			urlPath == "/api/add-agent-token" || urlPath == "/api/revoke-agent-token" || urlPath == "/api/review-agent-command" {
 			return true
 		} else {
 			return false

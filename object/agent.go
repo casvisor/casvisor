@@ -32,6 +32,7 @@ import (
 	"github.com/casdoor/casdoor-go-sdk/casdoorsdk"
 	"github.com/casvisor/casvisor/util"
 	"github.com/pkg/sftp"
+	"golang.org/x/crypto/ssh"
 )
 
 const SessionModeAgent = "agent"
@@ -70,6 +71,8 @@ type AgentCaller struct {
 	User      *casdoorsdk.User
 	ClientIp  string
 	UserAgent string
+	// BaseUrl is where Casvisor is reached, to tell the user where to approve
+	BaseUrl string
 }
 
 type agentUser struct {
@@ -112,7 +115,7 @@ func getAgentUser(userId string) (*casdoorsdk.User, error) {
 }
 
 // NewAgentCaller returns the caller of a token, with an error when its user may no longer sign in.
-func NewAgentCaller(token *AgentToken, clientIp string, userAgent string) (*AgentCaller, error) {
+func NewAgentCaller(token *AgentToken, clientIp string, userAgent string, baseUrl string) (*AgentCaller, error) {
 	user, err := getAgentUser(token.User)
 	if err != nil {
 		return nil, err
@@ -121,7 +124,7 @@ func NewAgentCaller(token *AgentToken, clientIp string, userAgent string) (*Agen
 		return nil, fmt.Errorf("the user: %s of the agent token has been deleted or forbidden", token.User)
 	}
 	token.touch()
-	return &AgentCaller{Token: token, User: user, ClientIp: clientIp, UserAgent: userAgent}, nil
+	return &AgentCaller{Token: token, User: user, ClientIp: clientIp, UserAgent: userAgent, BaseUrl: baseUrl}, nil
 }
 
 type agentSession struct {
@@ -129,6 +132,57 @@ type agentSession struct {
 	tokenName string
 	expire    time.Time
 	lastUsed  time.Time
+
+	// the calls of the session share one SSH connection, so that a server keeps what one call
+	// leaves for the next, like the working directory of a shell would
+	mu     sync.Mutex
+	client *ssh.Client
+	host   *jobHost
+}
+
+// connect returns the SSH connection of the session, dialing it again when it has gone.
+func (s *agentSession) connect(target *Asset) (*ssh.Client, *jobHost, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.client != nil {
+		_, _, err := s.client.SendRequest("keepalive@openssh.com", true, nil)
+		if err == nil {
+			return s.client, s.host, nil
+		}
+		_ = s.client.Close()
+		s.client, s.host = nil, nil
+	}
+
+	client, err := DialSsh(target)
+	if err != nil {
+		return nil, nil, err
+	}
+	host, err := detectJobHost(client)
+	if err != nil {
+		_ = client.Close()
+		return nil, nil, err
+	}
+	s.client, s.host = client, host
+	return client, host, nil
+}
+
+// drop closes the connection, so that the next call dials again.
+func (s *agentSession) drop(client *ssh.Client) {
+	s.mu.Lock()
+	if s.client == client {
+		s.client, s.host = nil, nil
+	}
+	s.mu.Unlock()
+	_ = client.Close()
+}
+
+func (s *agentSession) close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.client != nil {
+		_ = s.client.Close()
+		s.client, s.host = nil, nil
+	}
 }
 
 var (
@@ -140,7 +194,7 @@ var (
 
 // getSession returns the session that the calls of the agent on the asset as the account are
 // recorded in, opened on the first call and ended when the agent has been idle for a while.
-func (c *AgentCaller) getSession(asset *Asset, account string) (string, error) {
+func (c *AgentCaller) getSession(asset *Asset, account string) (*agentSession, error) {
 	key := c.Token.Name + "\n" + asset.GetId() + "\n" + account
 	now := time.Now()
 
@@ -148,7 +202,7 @@ func (c *AgentCaller) getSession(asset *Asset, account string) (string, error) {
 	defer agentSessionsMu.Unlock()
 	if s := agentSessions[key]; s != nil {
 		s.lastUsed = now
-		return s.id, nil
+		return s, nil
 	}
 
 	label := "AI agent: " + c.Token.GetDisplayName()
@@ -162,7 +216,7 @@ func (c *AgentCaller) getSession(asset *Asset, account string) (string, error) {
 	}
 	_, err := CreateSession(session, asset.GetId(), SessionModeAgent, []string{})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	sessionId := session.GetId()
 	session.Target = truncateRunes(label, 600)
@@ -171,21 +225,23 @@ func (c *AgentCaller) getSession(asset *Asset, account string) (string, error) {
 	session.Reviewed = true
 	_, err = UpdateSession(sessionId, session)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
 	expire, _ := time.Parse(time.RFC3339, c.Token.ExpireTime)
-	agentSessions[key] = &agentSession{id: sessionId, tokenName: c.Token.Name, expire: expire, lastUsed: now}
+	s := &agentSession{id: sessionId, tokenName: c.Token.Name, expire: expire, lastUsed: now}
+	agentSessions[key] = s
 	agentSessionTokens.Store(sessionId, c.Token.GetId())
 	AddSessionCloser(sessionId, func(code int, msg string) {
 		agentSessionsMu.Lock()
-		defer agentSessionsMu.Unlock()
-		if s := agentSessions[key]; s != nil && s.id == sessionId {
+		if agentSessions[key] == s {
 			delete(agentSessions, key)
 		}
+		agentSessionsMu.Unlock()
+		s.close()
 	})
 	AddLiveSession(sessionId, &LiveSession{User: c.User, AssetId: asset.GetId(), Account: account, ClientIp: c.ClientIp, OnActions: func(actions []string) {}})
-	return sessionId, nil
+	return s, nil
 }
 
 func truncateRunes(s string, n int) string {
@@ -382,10 +438,16 @@ func (c *AgentCaller) checkCommand(asset *Asset, sessionId string, ruleText stri
 		command.Reviewer = review.Reviewer
 		switch review.Status {
 		case CommandReviewPending:
-			return nil, agentError("Waiting for approval: an administrator has to approve this by the rule: %s (request %s). "+
-				"It has not run. Tell the user it is waiting for approval, then call this tool again with exactly the same arguments "+
+			who := "an administrator has to approve this"
+			if !rule.AdminOnly && c.BaseUrl != "" {
+				who = fmt.Sprintf("the user has to approve this at %s/agent-reviews, or an administrator does,", c.BaseUrl)
+			} else if !rule.AdminOnly {
+				who = "the user has to approve this on the Agent approvals page of Casvisor, or an administrator does,"
+			}
+			return nil, agentError("Waiting for approval: %s by the rule: %s (request %s). "+
+				"It has not run. Tell the user it is waiting for approval and where to approve it, then call this tool again with exactly the same arguments "+
 				"in a minute or two to run it once it is approved. The request expires in %d minutes.",
-				rule.GetDisplayName(), review.Name, int(CommandReviewTimeout.Minutes())), nil
+				who, rule.GetDisplayName(), review.Name, int(CommandReviewTimeout.Minutes())), nil
 		case CommandReviewUsed:
 			return command, nil, nil
 		}
@@ -534,33 +596,28 @@ func (c *AgentCaller) Exec(assetName string, account string, text string, timeou
 	if err != nil {
 		return agentError("%s", err.Error()), nil
 	}
-	sessionId, err := c.getSession(asset, account)
+	s, err := c.getSession(asset, account)
 	if err != nil {
 		return nil, err
 	}
-	command, res, err := c.checkCommand(asset, sessionId, text, text)
+	command, res, err := c.checkCommand(asset, s.id, text, text)
 	if err != nil || res != nil {
 		return res, err
 	}
 
 	start := time.Now()
-	client, err := DialSsh(target)
+	client, host, err := s.connect(target)
 	if err != nil {
 		c.recordCommand(command, start, fmt.Errorf("failed to connect: %s", err.Error()))
 		return agentError("Failed to connect to the asset: %s: %s", asset.Name, err.Error()), nil
 	}
-	defer client.Close()
 
+	// a command that outlives its timeout takes the connection down with it
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout+10)*time.Second)
 	defer cancel()
-	stop := context.AfterFunc(ctx, func() { _ = client.Close() })
+	stop := context.AfterFunc(ctx, func() { s.drop(client) })
 	defer stop()
 
-	host, err := detectJobHost(client)
-	if err != nil {
-		c.recordCommand(command, start, err)
-		return agentError("Failed to run the command: %s", err.Error()), nil
-	}
 	run := text
 	if host.unix {
 		run = "sh -c " + shellQuote(text)
@@ -571,6 +628,9 @@ func (c *AgentCaller) Exec(assetName string, account string, text string, timeou
 
 	output := &agentOutput{}
 	code, err := runSshCommand(client, run, "", output, output)
+	if err != nil && ctx.Err() == nil {
+		s.drop(client)
+	}
 	timedOut := ctx.Err() != nil || (host.unix && host.timeout && code == 124)
 	if timedOut {
 		err = fmt.Errorf("timed out after %d seconds", timeout)
@@ -587,20 +647,17 @@ func (c *AgentCaller) Exec(assetName string, account string, text string, timeou
 	return &AgentResult{Text: fmt.Sprintf("Exit code: %d\n\n%s", code, out)}, nil
 }
 
-func openAgentSftp(target *Asset) (*sftp.Client, func(), error) {
-	client, err := DialSsh(target)
+func openAgentSftp(s *agentSession, target *Asset) (*sftp.Client, func(), error) {
+	client, _, err := s.connect(target)
 	if err != nil {
 		return nil, nil, err
 	}
 	sftpClient, err := sftp.NewClient(client)
 	if err != nil {
-		client.Close()
+		s.drop(client)
 		return nil, nil, fmt.Errorf("failed to open SFTP: %s", err.Error())
 	}
-	return sftpClient, func() {
-		sftpClient.Close()
-		client.Close()
-	}, nil
+	return sftpClient, func() { _ = sftpClient.Close() }, nil
 }
 
 // readAgentFile reads at most limit bytes of the file from offset, and tells the size of the file
@@ -650,18 +707,18 @@ func (c *AgentCaller) ReadFile(assetName string, account string, path string, of
 	if err != nil {
 		return agentError("%s", err.Error()), nil
 	}
-	sessionId, err := c.getSession(asset, account)
+	s, err := c.getSession(asset, account)
 	if err != nil {
 		return nil, err
 	}
 	text := "sftp get " + path
-	command, res, err := c.checkCommand(asset, sessionId, text, text)
+	command, res, err := c.checkCommand(asset, s.id, text, text)
 	if err != nil || res != nil {
 		return res, err
 	}
 
 	start := time.Now()
-	sftpClient, closeSftp, err := openAgentSftp(target)
+	sftpClient, closeSftp, err := openAgentSftp(s, target)
 	if err != nil {
 		c.recordCommand(command, start, err)
 		return agentError("Failed to connect to the asset: %s: %s", asset.Name, err.Error()), nil
@@ -708,12 +765,12 @@ func (c *AgentCaller) WriteFile(assetName string, account string, path string, c
 	if err != nil {
 		return agentError("%s", err.Error()), nil
 	}
-	sessionId, err := c.getSession(asset, account)
+	s, err := c.getSession(asset, account)
 	if err != nil {
 		return nil, err
 	}
 
-	sftpClient, closeSftp, err := openAgentSftp(target)
+	sftpClient, closeSftp, err := openAgentSftp(s, target)
 	if err != nil {
 		return agentError("Failed to connect to the asset: %s: %s", asset.Name, err.Error()), nil
 	}
@@ -738,7 +795,7 @@ func (c *AgentCaller) WriteFile(assetName string, account string, path string, c
 	if change == "" {
 		return &AgentResult{Text: fmt.Sprintf("%s already has this content, nothing is written.", path)}, nil
 	}
-	command, res, err := c.checkCommand(asset, sessionId, ruleText, ruleText+"\n"+truncateBytes(change, agentRecordDiffLimit))
+	command, res, err := c.checkCommand(asset, s.id, ruleText, ruleText+"\n"+truncateBytes(change, agentRecordDiffLimit))
 	if err != nil || res != nil {
 		return res, err
 	}
