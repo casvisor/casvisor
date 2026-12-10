@@ -51,7 +51,7 @@ const (
 )
 
 func (c *ApiController) upgradeWebSocket(maxMessage int64) (*websocket.Conn, error) {
-	ws, err := nativeUpgrader.Upgrade(c.Ctx.ResponseWriter, c.Ctx.Request, nil)
+	ws, err := nativeUpgrader.Upgrade(activityWriter{c.Ctx.ResponseWriter}, c.Ctx.Request, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -282,6 +282,7 @@ func (c *ApiController) getTunnelSessionAndAsset(sessionId string) (*object.Sess
 	if session.Account != "" {
 		asset, err = asset.WithAccount(session.Account)
 		if err != nil {
+			closeTunnelSession(sessionId, truncateRunes(err.Error(), 250))
 			return nil, nil, PermissionDenied, err
 		}
 		return session, asset, Normal, nil
@@ -334,6 +335,21 @@ func (c *ApiController) addLiveSession(sessionId string, asset *object.Asset) {
 		ClientIp:   c.getAuthzClientIp(),
 		Operations: operations,
 	})
+}
+
+// endUnconnectedSession ends a session that its tunnel claimed but never
+// connected, with the error that stopped it, so that it is not left
+// connecting.
+func endUnconnectedSession(sessionId string, err *error) {
+	session, e := object.GetConnSession(sessionId)
+	if e != nil || session == nil || session.Status != object.Connecting {
+		return
+	}
+	msg := "Failed to connect to the asset"
+	if *err != nil {
+		msg = truncateRunes((*err).Error(), 250)
+	}
+	closeTunnelSession(sessionId, msg)
 }
 
 func closeTunnelSession(sessionId string, msg string) {

@@ -222,6 +222,7 @@ func (c *ApiController) GetAssetKubernetes() {
 		fail(code, err)
 		return
 	}
+	defer endUnconnectedSession(sessionId, &err)
 	if asset.Protocol != object.ProtocolKubernetes {
 		fail(ParametersError, fmt.Errorf("the asset: %s is not a Kubernetes cluster", asset.GetId()))
 		return
@@ -279,6 +280,7 @@ func (c *ApiController) GetAssetKubernetes() {
 		_ = exec.Close()
 	})
 	_ = stream.WriteJSON(terminalMessage{Type: "connected"})
+	keepAlive(ws, sessionId)
 
 	done := make(chan struct{})
 	defer close(done)

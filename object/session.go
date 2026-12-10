@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/beego/beego/logs"
 	"github.com/casvisor/casvisor/util"
 	"xorm.io/core"
 )
@@ -303,18 +304,33 @@ func CloseDBSession(id string, code int, msg string) error {
 var mutex sync.Mutex
 
 func CloseSession(id string, code int, msg string) error {
+	// The reason is saved before the connection ends, which its tunnel would
+	// otherwise record as a normal exit, and a connection that is slow to
+	// close does not hold up the other sessions.
 	mutex.Lock()
-	defer mutex.Unlock()
+	err := CloseDBSession(id, code, msg)
+	mutex.Unlock()
 
 	closeNativeSession(id, code, msg)
 	removeLiveSession(id)
+	return err
+}
 
-	err := CloseDBSession(id, code, msg)
+// CloseStaleSessions ends the sessions that were connecting or connected when Casvisor stopped,
+// as their connections ended with it. A kubeconfig session lives on in its token.
+func CloseStaleSessions() {
+	sessions := []*Session{}
+	err := adapter.engine.Where("(status = ? or status = ?) and (mode is null or mode <> ?)", Connecting, Connected, SessionModeKubeconfig).Find(&sessions)
 	if err != nil {
-		return err
+		logs.Error("failed to get the sessions left connected: %s", err.Error())
+		return
 	}
-
-	return nil
+	for _, session := range sessions {
+		err = CloseDBSession(session.GetId(), 0, "Casvisor has restarted")
+		if err != nil {
+			logs.Error("failed to close the session: %s: %s", session.GetId(), err.Error())
+		}
+	}
 }
 
 func GetActiveSessionCountByClientIp(clientIp string, maxDuration time.Duration) (int64, error) {

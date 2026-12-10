@@ -68,6 +68,7 @@ func (c *ApiController) GetAssetSsh() {
 		fail(code, err)
 		return
 	}
+	defer endUnconnectedSession(sessionId, &err)
 
 	client, err := object.DialSsh(asset)
 	if err != nil {
@@ -140,6 +141,7 @@ func (c *ApiController) GetAssetSsh() {
 		_ = client.Close()
 	})
 	_ = stream.WriteJSON(terminalMessage{Type: "connected"})
+	keepAlive(ws, sessionId)
 
 	go func() {
 		_ = sshSession.Wait()

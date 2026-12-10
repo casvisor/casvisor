@@ -305,8 +305,10 @@ func (c *ApiController) GetAssetDatabase() {
 		fail(code, err)
 		return
 	}
+	defer endUnconnectedSession(sessionId, &err)
 	if !object.IsDatabaseProtocol(asset.Protocol) {
-		fail(ParametersError, fmt.Errorf("the asset: %s is not a database", asset.GetId()))
+		err = fmt.Errorf("the asset: %s is not a database", asset.GetId())
+		fail(ParametersError, err)
 		return
 	}
 
@@ -338,6 +340,8 @@ func (c *ApiController) GetAssetDatabase() {
 		"database": client.Database,
 		"maxRows":  object.SqlMaxRows,
 	}})
+
+	keepAlive(ws, sessionId)
 
 	requests := make(chan *databaseRequest, 64)
 	done := make(chan struct{})

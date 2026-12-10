@@ -46,6 +46,7 @@ func (c *ApiController) GetAssetVnc() {
 		fail(code, err)
 		return
 	}
+	defer endUnconnectedSession(sessionId, &err)
 
 	conn, err := object.DialAsset(asset)
 	if err != nil {
@@ -78,6 +79,7 @@ func (c *ApiController) GetAssetVnc() {
 		_ = conn.Close()
 	})
 	c.addLiveSession(sessionId, asset)
+	keepAlive(ws, sessionId)
 
 	// The gateway, not only the browser, keeps the clipboard to what the
 	// user may copy and paste.

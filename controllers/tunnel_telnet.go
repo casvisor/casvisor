@@ -301,6 +301,7 @@ func (c *ApiController) GetAssetTelnet() {
 		fail(code, err)
 		return
 	}
+	defer endUnconnectedSession(sessionId, &err)
 
 	conn, err := dialTelnet(asset, cols, rows)
 	if err != nil {
@@ -339,6 +340,7 @@ func (c *ApiController) GetAssetTelnet() {
 		_ = conn.conn.Close()
 	})
 	_ = stream.WriteJSON(terminalMessage{Type: "connected"})
+	keepAlive(ws, sessionId)
 
 	go func() {
 		login := &telnetAutoLogin{username: asset.Username, password: asset.Password}

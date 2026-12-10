@@ -60,6 +60,7 @@ func main() {
 	}
 	object.InitPatchJobs()
 	object.InitJobs()
+	object.CloseStaleSessions()
 	err = syslog.Start(conf.GetConfigString("syslogAddress"), conf.GetConfigString("syslogFormat"))
 	if err != nil {
 		logs.Error(err.Error())

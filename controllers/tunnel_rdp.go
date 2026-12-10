@@ -78,6 +78,7 @@ func (c *ApiController) GetAssetRdp() {
 		fail(code, err)
 		return
 	}
+	defer endUnconnectedSession(sessionId, &err)
 
 	addr := net.JoinHostPort(asset.Host, strconv.Itoa(asset.Port))
 	options := []gordp.Option{
@@ -206,7 +207,7 @@ func (c *ApiController) GetAssetRdp() {
 		c.auditRdp(asset, "file-"+ev.Op, detail)
 	}
 
-	if err := client.Connect(); err != nil {
+	if err = client.Connect(); err != nil {
 		if asset.Fingerprint != "" && strings.Contains(err.Error(), "does not match pinned") {
 			err = fmt.Errorf("%s, clear the fingerprint of the asset if the server certificate was renewed", err.Error())
 		}
@@ -216,13 +217,13 @@ func (c *ApiController) GetAssetRdp() {
 	defer client.Close()
 
 	if asset.Fingerprint == "" {
-		if err := object.UpdateAssetFingerprint(asset.GetId(), client.ServerCertFingerprint()); err != nil {
+		if err = object.UpdateAssetFingerprint(asset.GetId(), client.ServerCertFingerprint()); err != nil {
 			fail(NewTunnelError, err)
 			return
 		}
 	}
 
-	if err := setSessionConnected(sessionId, session, width, height); err != nil {
+	if err = setSessionConnected(sessionId, session, width, height); err != nil {
 		fail(SessionUpdateError, err)
 		return
 	}
@@ -241,6 +242,7 @@ func (c *ApiController) GetAssetRdp() {
 	defer stream.stopRecording()
 	_ = stream.WriteJSON(rdpMessage{Type: "init", Width: lastW, Height: lastH})
 
+	keepAlive(ws, sessionId)
 	go c.readRdpInput(ws, client, session, clipboard, ops)
 
 	p := pumpRdp(client, gfx, ops, flush, syncSize)

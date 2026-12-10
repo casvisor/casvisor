@@ -18,6 +18,7 @@ import (
 	"bufio"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -138,8 +139,10 @@ func (c *ApiController) GetAssetDesktop() {
 		fail(code, err)
 		return
 	}
+	defer endUnconnectedSession(sessionId, &err)
 	if asset.Protocol != object.ProtocolDesktop {
-		fail(NewTunnelError, fmt.Errorf("the asset: %s is not a Desktop asset", asset.GetId()))
+		err = fmt.Errorf("the asset: %s is not a Desktop asset", asset.GetId())
+		fail(NewTunnelError, err)
 		return
 	}
 
@@ -149,7 +152,8 @@ func (c *ApiController) GetAssetDesktop() {
 		return
 	}
 	if gateway == nil {
-		fail(NewTunnelError, fmt.Errorf("the device: %s of the asset: %s does not exist", asset.NetworkGateway, asset.GetId()))
+		err = fmt.Errorf("the device: %s of the asset: %s does not exist", asset.NetworkGateway, asset.GetId())
+		fail(NewTunnelError, err)
 		return
 	}
 
@@ -187,7 +191,8 @@ func (c *ApiController) GetAssetDesktop() {
 		if message == "" {
 			message = "the remote session was refused"
 		}
-		fail(PermissionDenied, fmt.Errorf("%s", message))
+		err = errors.New(message)
+		fail(PermissionDenied, err)
 		return
 	}
 	c.auditDesktop(asset, "consent", "allowed")
@@ -206,6 +211,7 @@ func (c *ApiController) GetAssetDesktop() {
 
 	canCopy := slices.Contains(session.Operations, "copy")
 	canPaste := slices.Contains(session.Operations, "paste")
+	keepAlive(ws, sessionId)
 	go c.readDesktopInput(ws, channel, asset, canPaste)
 
 	for {
