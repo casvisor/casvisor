@@ -88,6 +88,9 @@ func (c *ApiController) GetAssetRdp() {
 		// Standard RDP Security fallback is pinned by the asset's fingerprint
 		// like TLS, so a host that used TLS before cannot be downgraded.
 		gordp.WithStandardRDPSecurity(),
+		// Old Windows servers that only speak TLS 1.0 or 1.1 or legacy cipher
+		// suites; tried only after the TLS 1.2 handshake fails.
+		gordp.WithLegacyTLS(),
 		gordp.WithDialer(func(network, addr string) (net.Conn, error) {
 			return object.DialAsset(asset)
 		}),

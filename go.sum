@@ -55,6 +55,8 @@ github.com/casdoor/xorm-adapter/v3 v3.1.0 h1:NodWayRtSLVSeCvL9H3Hc61k0G17KhV9Iym
 github.com/casdoor/xorm-adapter/v3 v3.1.0/go.mod h1:4WTcUw+bTgBylGHeGHzTtBvuTXRS23dtwzFLl9tsgFM=
 github.com/casvisor/gordp v1.8.0 h1:lbomVeZGUczmSyO+NW5HLxUptNegd6Eh/7CAYk8FyPI=
 github.com/casvisor/gordp v1.8.0/go.mod h1:T76q8DjbJgnNiW1ssn/+cw7L3F1lyW+8rTQtbJ0aiPw=
+github.com/casvisor/gordp v1.9.0 h1:cFKY8ukaqf/4wfxso4W5Lafx38neC0pd/JV20ita0nw=
+github.com/casvisor/gordp v1.9.0/go.mod h1:T76q8DjbJgnNiW1ssn/+cw7L3F1lyW+8rTQtbJ0aiPw=
 github.com/cespare/xxhash/v2 v2.1.1/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
 github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
