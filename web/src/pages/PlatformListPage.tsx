@@ -138,7 +138,6 @@ export default function PlatformListPage() {
       fetch={fetchPlatforms}
       deps={[owner]}
       newRecord={newPlatform}
-      add={PlatformBackend.addPlatform}
       remove={PlatformBackend.deletePlatform}
       editUrl={editUrl}
       rowReadOnly={(item) => Boolean(item.isBuiltIn)}

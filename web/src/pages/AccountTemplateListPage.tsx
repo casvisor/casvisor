@@ -197,7 +197,6 @@ export default function AccountTemplateListPage() {
         fetch={fetchTemplates}
         deps={[owner]}
         newRecord={newTemplate}
-        add={AccountTemplateBackend.addAccountTemplate}
         remove={AccountTemplateBackend.deleteAccountTemplate}
         editUrl={(item) => `/account-templates/${Setting.getIdPath(item.owner, item.name)}`}
         actionColumnWidth={200}

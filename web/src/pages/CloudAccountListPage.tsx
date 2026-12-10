@@ -118,7 +118,6 @@ export default function CloudAccountListPage() {
         fetch={fetchAccounts}
         deps={[owner]}
         newRecord={newAccount}
-        add={CloudAccountBackend.addCloudAccount}
         remove={CloudAccountBackend.deleteCloudAccount}
         editUrl={(item) => `/cloud-accounts/${Setting.getIdPath(item.owner, item.name)}`}
         actionColumnWidth={220}

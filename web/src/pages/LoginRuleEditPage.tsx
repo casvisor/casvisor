@@ -55,7 +55,7 @@ export default function LoginRuleEditPage() {
   const [users, setUsers] = React.useState<Principal[]>([]);
   const [groups, setGroups] = React.useState<Principal[]>([]);
 
-  const {record: rule, updateField, loading, notFound, denied, mode} = useEditRecord<LoginRule>({
+  const {record: rule, updateField, loading, notFound, denied, mode, setMode, reload} = useEditRecord<LoginRule>({
     fetch: () => LoginRuleBackend.getLoginRule(owner, name),
     deps: [owner, name],
   });
@@ -85,11 +85,17 @@ export default function LoginRuleEditPage() {
       onSaved: (record) => {
         if (exitAfterSave) {
           navigate("/login-rules");
-        } else if (record.name !== name) {
+          return;
+        }
+        const wasAdding = mode === "add";
+        setMode("edit");
+        if (record.name !== name) {
           navigate(`/login-rules/${Setting.getIdPath(record.owner, record.name)}`, {replace: true});
+        } else if (wasAdding) {
+          reload();
         }
       },
-      onFailed: () => updateField("name", name),
+      onFailed: () => mode !== "add" && updateField("name", name),
     }).finally(() => setSaving(false));
   };
 

@@ -100,14 +100,17 @@ export default function AccountBackupEditPage() {
       onSaved: (record) => {
         if (exitAfterSave) {
           navigate("/account-backups");
-        } else if (record.name !== name) {
+          return;
+        }
+        const wasAdding = mode === "add";
+        setMode("edit");
+        if (record.name !== name) {
           navigate(`/account-backups/${Setting.getIdPath(record.owner, record.name)}`, {replace: true});
-        } else {
-          setMode("edit");
+        } else if (wasAdding) {
           reload();
         }
       },
-      onFailed: () => updateField("name", name),
+      onFailed: () => mode !== "add" && updateField("name", name),
     }).finally(() => setSaving(false));
   };
 

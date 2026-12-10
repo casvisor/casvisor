@@ -75,7 +75,7 @@ export default function PermissionEditPage() {
   const [accountNames, setAccountNames] = React.useState<string[]>([]);
   const [nodes, setNodes] = React.useState<AssetNode[]>([]);
 
-  const {record: permission, updateField, loading, notFound, denied, mode} = useEditRecord<Permission>({
+  const {record: permission, updateField, loading, notFound, denied, mode, setMode, reload} = useEditRecord<Permission>({
     fetch: () => PermissionBackend.getPermission(owner, name),
     deps: [owner, name],
   });
@@ -124,11 +124,17 @@ export default function PermissionEditPage() {
       onSaved: (record) => {
         if (exitAfterSave) {
           navigate("/permissions");
-        } else if (record.name !== name) {
+          return;
+        }
+        const wasAdding = mode === "add";
+        setMode("edit");
+        if (record.name !== name) {
           navigate(`/permissions/${Setting.getIdPath(record.owner, record.name)}`, {replace: true});
+        } else if (wasAdding) {
+          reload();
         }
       },
-      onFailed: () => updateField("name", name),
+      onFailed: () => mode !== "add" && updateField("name", name),
     }).finally(() => setSaving(false));
   };
 

@@ -193,7 +193,6 @@ export default function AssetListPage() {
         fetch={fetchAssets}
         deps={[owner, node, keyword]}
         newRecord={isAdmin ? newAsset : undefined}
-        add={AssetBackend.addAsset}
         remove={isAdmin ? deleteAsset : undefined}
         editUrl={isAdmin ? (asset) => `/assets/${Setting.getIdPath(asset.owner, asset.name)}` : undefined}
         deleteDisabled={(asset) => asset.owner !== account?.owner}

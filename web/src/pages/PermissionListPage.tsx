@@ -111,7 +111,6 @@ export default function PermissionListPage() {
       fetch={fetchPermissions}
       deps={[owner]}
       newRecord={newPermission}
-      add={PermissionBackend.addPermission}
       remove={PermissionBackend.deletePermission}
       editUrl={(permission) => `/permissions/${Setting.getIdPath(permission.owner, permission.name)}`}
     />

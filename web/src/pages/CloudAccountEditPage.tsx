@@ -53,7 +53,7 @@ export default function CloudAccountEditPage() {
   const [gateways, setGateways] = React.useState<{name: string; displayName: string}[]>([]);
   const [syncing, setSyncing] = React.useState(false);
 
-  const {record: cloudAccount, updateField, loading, notFound, denied, mode} = useEditRecord<CloudAccount>({
+  const {record: cloudAccount, updateField, loading, notFound, denied, mode, setMode, reload} = useEditRecord<CloudAccount>({
     fetch: () => CloudAccountBackend.getCloudAccount(owner, name),
     deps: [owner, name],
   });
@@ -82,11 +82,17 @@ export default function CloudAccountEditPage() {
       onSaved: (record) => {
         if (exitAfterSave) {
           navigate("/cloud-accounts");
-        } else if (record.name !== name) {
+          return;
+        }
+        const wasAdding = mode === "add";
+        setMode("edit");
+        if (record.name !== name) {
           navigate(`/cloud-accounts/${Setting.getIdPath(record.owner, record.name)}`, {replace: true});
+        } else if (wasAdding) {
+          reload();
         }
       },
-      onFailed: () => updateField("name", name),
+      onFailed: () => mode !== "add" && updateField("name", name),
     }).finally(() => setSaving(false));
   };
 

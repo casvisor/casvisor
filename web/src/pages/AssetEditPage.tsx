@@ -57,7 +57,7 @@ export default function AssetEditPage() {
   const [saving, setSaving] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
 
-  const {record: asset, updateField, updateFields, loading, notFound, denied, mode} = useEditRecord<Asset>({
+  const {record: asset, updateField, updateFields, loading, notFound, denied, mode, setMode, reload} = useEditRecord<Asset>({
     fetch: () => AssetBackend.getAsset(owner, name),
     deps: [owner, name],
   });
@@ -107,11 +107,17 @@ export default function AssetEditPage() {
       onSaved: (record) => {
         if (exitAfterSave) {
           navigate("/assets");
-        } else if (record.owner !== owner || record.name !== name) {
+          return;
+        }
+        const wasAdding = mode === "add";
+        setMode("edit");
+        if (record.owner !== owner || record.name !== name) {
           navigate(`/assets/${Setting.getIdPath(record.owner, record.name)}`, {replace: true});
+        } else if (wasAdding) {
+          reload();
         }
       },
-      onFailed: () => updateField("name", name),
+      onFailed: () => mode !== "add" && updateField("name", name),
     }).finally(() => setSaving(false));
   };
 

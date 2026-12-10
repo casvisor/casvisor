@@ -39,7 +39,7 @@ export default function UserEditPage() {
   const [saving, setSaving] = React.useState(false);
   const [groups, setGroups] = React.useState<Principal[]>([]);
 
-  const {record: user, updateField, loading, notFound, denied, mode} = useEditRecord<LocalUser>({
+  const {record: user, updateField, loading, notFound, denied, mode, setMode, reload} = useEditRecord<LocalUser>({
     fetch: () => LocalUserBackend.getLocalUser(owner, name),
     deps: [owner, name],
   });
@@ -69,8 +69,14 @@ export default function UserEditPage() {
         updateField("password", "");
         if (exitAfterSave) {
           navigate("/users");
-        } else if (record.name !== name) {
+          return;
+        }
+        const wasAdding = mode === "add";
+        setMode("edit");
+        if (record.name !== name) {
           navigate(`/users/${record.owner}/${encodeURIComponent(record.name)}`, {replace: true});
+        } else if (wasAdding) {
+          reload();
         }
       },
     }).finally(() => setSaving(false));

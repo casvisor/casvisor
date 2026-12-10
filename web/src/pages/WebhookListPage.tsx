@@ -101,7 +101,6 @@ export default function WebhookListPage() {
       fetch={fetchWebhooks}
       deps={[owner]}
       newRecord={newWebhook}
-      add={WebhookBackend.addWebhook}
       remove={WebhookBackend.deleteWebhook}
       editUrl={(webhook) => `/webhooks/${Setting.getIdPath(webhook.owner, webhook.name)}`}
     />

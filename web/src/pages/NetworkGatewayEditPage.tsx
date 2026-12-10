@@ -58,7 +58,7 @@ export default function NetworkGatewayEditPage() {
   const [hostKeyFingerprint, setHostKeyFingerprint] = React.useState("");
   const [domains, setDomains] = React.useState<string[]>([]);
 
-  const {record: gateway, updateField, updateFields, loading, notFound, denied, mode} = useEditRecord<NetworkGateway>({
+  const {record: gateway, updateField, updateFields, loading, notFound, denied, mode, setMode, reload} = useEditRecord<NetworkGateway>({
     fetch: () => NetworkGatewayBackend.getNetworkGateway(owner, name),
     deps: [owner, name],
   });
@@ -122,11 +122,17 @@ export default function NetworkGatewayEditPage() {
       onSaved: (record) => {
         if (exitAfterSave) {
           navigate("/network-gateways");
-        } else if (record.name !== name) {
+          return;
+        }
+        const wasAdding = mode === "add";
+        setMode("edit");
+        if (record.name !== name) {
           navigate(`/network-gateways/${Setting.getIdPath(record.owner, record.name)}`, {replace: true});
+        } else if (wasAdding) {
+          reload();
         }
       },
-      onFailed: () => updateField("name", name),
+      onFailed: () => mode !== "add" && updateField("name", name),
     }).finally(() => setSaving(false));
   };
 

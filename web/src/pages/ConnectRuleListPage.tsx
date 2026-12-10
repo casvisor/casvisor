@@ -97,7 +97,6 @@ export default function ConnectRuleListPage() {
       fetch={fetchRules}
       deps={[owner]}
       newRecord={newRule}
-      add={ConnectRuleBackend.addConnectRule}
       remove={ConnectRuleBackend.deleteConnectRule}
       editUrl={(rule) => `/connect-rules/${Setting.getIdPath(rule.owner, rule.name)}`}
     />

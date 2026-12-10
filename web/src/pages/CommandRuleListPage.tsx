@@ -99,7 +99,6 @@ export default function CommandRuleListPage() {
       fetch={fetchRules}
       deps={[owner]}
       newRecord={newRule}
-      add={CommandBackend.addCommandRule}
       remove={CommandBackend.deleteCommandRule}
       editUrl={(rule) => `/command-rules/${Setting.getIdPath(rule.owner, rule.name)}`}
     />

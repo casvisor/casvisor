@@ -107,14 +107,17 @@ export default function ReportEditPage() {
       onSaved: (record) => {
         if (exitAfterSave) {
           navigate("/reports/schedules");
-        } else if (record.name !== name) {
+          return;
+        }
+        const wasAdding = mode === "add";
+        setMode("edit");
+        if (record.name !== name) {
           navigate(`/reports/${Setting.getIdPath(record.owner, record.name)}`, {replace: true});
-        } else {
-          setMode("edit");
+        } else if (wasAdding) {
           reload();
         }
       },
-      onFailed: () => updateField("name", name),
+      onFailed: () => mode !== "add" && updateField("name", name),
     }).finally(() => setSaving(false));
   };
 

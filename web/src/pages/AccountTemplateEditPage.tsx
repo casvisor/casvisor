@@ -40,7 +40,7 @@ export default function AccountTemplateEditPage() {
   const [assets, setAssets] = React.useState<Asset[]>([]);
   const [applying, setApplying] = React.useState(false);
 
-  const {record: template, updateField, loading, notFound, denied, mode} = useEditRecord<AccountTemplate>({
+  const {record: template, updateField, loading, notFound, denied, mode, setMode, reload} = useEditRecord<AccountTemplate>({
     fetch: () => AccountTemplateBackend.getAccountTemplate(owner, name),
     deps: [owner, name],
   });
@@ -69,11 +69,17 @@ export default function AccountTemplateEditPage() {
       onSaved: (record) => {
         if (exitAfterSave) {
           navigate("/account-templates");
-        } else if (record.name !== name) {
+          return;
+        }
+        const wasAdding = mode === "add";
+        setMode("edit");
+        if (record.name !== name) {
           navigate(`/account-templates/${Setting.getIdPath(record.owner, record.name)}`, {replace: true});
+        } else if (wasAdding) {
+          reload();
         }
       },
-      onFailed: () => updateField("name", name),
+      onFailed: () => mode !== "add" && updateField("name", name),
     }).finally(() => setSaving(false));
   };
 

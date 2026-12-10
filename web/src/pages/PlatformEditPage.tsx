@@ -101,7 +101,7 @@ function PlatformEditor() {
           navigate(`/platforms/${Setting.getIdPath(record.owner, record.name)}`, {replace: true});
         }
       },
-      onFailed: () => updateField("name", name),
+      onFailed: () => mode !== "add" && updateField("name", name),
     }).finally(() => setSaving(false));
   };
 

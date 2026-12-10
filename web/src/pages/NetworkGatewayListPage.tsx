@@ -137,7 +137,6 @@ export default function NetworkGatewayListPage() {
       fetch={fetchGateways}
       deps={[owner]}
       newRecord={newGateway}
-      add={NetworkGatewayBackend.addNetworkGateway}
       remove={NetworkGatewayBackend.deleteNetworkGateway}
       editUrl={(gateway) => `/network-gateways/${Setting.getIdPath(gateway.owner, gateway.name)}`}
     />

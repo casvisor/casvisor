@@ -49,7 +49,7 @@ export default function CommandRuleEditPage() {
   const [groups, setGroups] = React.useState<Principal[]>([]);
   const [assets, setAssets] = React.useState<Asset[]>([]);
 
-  const {record: rule, updateField, loading, notFound, denied, mode} = useEditRecord<CommandRule>({
+  const {record: rule, updateField, loading, notFound, denied, mode, setMode, reload} = useEditRecord<CommandRule>({
     fetch: () => CommandBackend.getCommandRule(owner, name),
     deps: [owner, name],
   });
@@ -85,11 +85,17 @@ export default function CommandRuleEditPage() {
       onSaved: (record) => {
         if (exitAfterSave) {
           navigate("/command-rules");
-        } else if (record.name !== name) {
+          return;
+        }
+        const wasAdding = mode === "add";
+        setMode("edit");
+        if (record.name !== name) {
           navigate(`/command-rules/${Setting.getIdPath(record.owner, record.name)}`, {replace: true});
+        } else if (wasAdding) {
+          reload();
         }
       },
-      onFailed: () => updateField("name", name),
+      onFailed: () => mode !== "add" && updateField("name", name),
     }).finally(() => setSaving(false));
   };
 

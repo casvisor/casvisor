@@ -93,7 +93,6 @@ export default function LoginRuleListPage() {
       fetch={fetchRules}
       deps={[owner]}
       newRecord={newRule}
-      add={LoginRuleBackend.addLoginRule}
       remove={LoginRuleBackend.deleteLoginRule}
       editUrl={(rule) => `/login-rules/${Setting.getIdPath(rule.owner, rule.name)}`}
       initialQuery={{sortField: "priority", sortOrder: "ascend"}}
